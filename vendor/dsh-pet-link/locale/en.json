@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pet Link",
+    "description": "Lets the desktop pet open a fresh session in any workspace of this Harness, without UI automation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

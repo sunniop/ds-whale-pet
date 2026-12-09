@@ -1,0 +1,26 @@
+{
+  "name": "dsh-session-memory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Per-conversation memory that survives turns and restarts, isolated by session id.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.2.1-rc.0 <0.3.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

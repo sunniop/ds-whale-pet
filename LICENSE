@@ -1,0 +1,60 @@
+MIT License
+
+Copyright (c) 2026 DS鲸鱼娘桌宠 发布者
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+SCOPE — READ THIS BEFORE REUSING ANYTHING IN THIS REPOSITORY
+================================================================================
+
+The MIT license above covers ONLY the original source code written by this
+project's publisher:
+
+  - src/**            (Electron main process, renderer, panels, styles, HTML)
+  - vendor/dsh-pet-link/**        and  vendor/dsh-session-memory/**
+        (the two DSH plugins, also published by this project's publisher)
+  - build scripts and configuration files at the repository root
+
+It does NOT cover the following. Each is governed by its own terms:
+
+  1. resources/app/assets/model/**  — the Live2D model (artwork, motions,
+     expressions, physics, textures, moc3).
+     NOT MIT. See NOTICE.md §2 and LICENSE-MODEL.txt.
+     This directory is NOT distributed through this repository at all;
+     see docs/MODEL-SETUP.md.
+
+  2. resources/app/vendor/live2dcubismcore.min.js  — Live2D Cubism Core.
+     Proprietary software of Live2D Inc., licensed under the Live2D
+     Proprietary Software License Agreement, NOT MIT.
+     See NOTICE.md §3. This file is NOT distributed through this repository;
+     see docs/CUBISM-CORE-SETUP.md.
+
+  3. resources/app/vendor/pixi.min.js — PIXI.js 7.4.2, MIT, © PIXI.js
+     contributors. resources/app/vendor/cubism4.min.js —
+     pixi-live2d-display 0.4.0, MIT, © 2020 Guan. Both are bundled as-is;
+     their license texts are reproduced in NOTICE.md §4.
+
+  4. The Electron runtime that the built .exe is packed around (MIT plus
+     third-party components listed in LICENSES.chromium.html inside the
+     release archive).
+
+If you fork this repository, keep this SCOPE section intact. Removing it and
+presenting the whole repository as MIT would misrepresent the license status
+of the Live2D components.

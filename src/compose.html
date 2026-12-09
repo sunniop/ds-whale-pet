@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:; font-src 'self' file: data:; connect-src 'self' file: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>DS 鲸鱼娘 · 说点什么</title>
+    <link rel="stylesheet" href="compose.css" />
+  </head>
+  <body>
+    <div class="box" id="box">
+      <div class="bar" id="bar"></div>
+
+      <div class="row">
+        <button id="mode" class="orb" data-mode="pet" title="切换模式">
+          <span class="orb-icon" id="modeIcon">💬</span>
+          <span class="orb-ring"></span>
+        </button>
+
+        <input id="text" type="text" maxlength="2000" placeholder="说点什么…" autocomplete="off" spellcheck="false" />
+
+        <button id="send" class="send" title="发送 (Enter)">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8Z" fill="currentColor" />
+          </svg>
+        </button>
+
+        <button id="close" class="close" title="关闭 (Esc)">×</button>
+      </div>
+
+      <div class="sub" id="sub">
+        <div class="sub-row">
+          <span class="sub-label">会话</span>
+          <span class="sub-value" id="sessName">未连接</span>
+          <button id="sessRefresh" class="mini" title="刷新">↻</button>
+        </div>
+        <div class="sess-list" id="sessList"></div>
+        <div class="sub-row">
+          <button id="sessNew" class="mini wide">＋ 开新会话</button>
+        </div>
+      </div>
+
+      <div class="hint" id="hint">Enter 发送 · Esc 关闭</div>
+    </div>
+
+    <script src="compose.js"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "ds-whale-pet",
+  "version": "1.4.8",
+  "private": true,
+  "description": "DS Whale Pet - Live2D desktop pet",
+  "main": "src/main.js",
+  "license": "MIT",
+  "author": {
+    "name": "DS鲸鱼娘桌宠 发布者"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<your-account>/ds-whale-pet.git"
+  },
+  "homepage": "https://github.com/<your-account>/ds-whale-pet#readme",
+  "bugs": {
+    "url": "https://github.com/<your-account>/ds-whale-pet/issues"
+  },
+  "keywords": [
+    "live2d",
+    "desktop-pet",
+    "electron",
+    "deepseek",
+    "dsh"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

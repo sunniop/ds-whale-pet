@@ -1,0 +1,44 @@
+# ---- 构建产物 ----
+node_modules/
+dist/
+out/
+build/
+*.asar
+*.blockmap
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.zip
+*.7z
+
+# ---- 依赖锁文件保留，忽略编辑器与系统垃圾 ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# ---- 不随仓库分发的第三方二进制 ----
+# Live2D Cubism Core：Live2D Inc. 专有软件，EULA 5.3.2 禁止置于允许第三方修改源码的
+# 许可证之下。本仓库以 MIT 发布源码，因此 Core 不进仓库。用户按 docs/CUBISM-CORE-SETUP.md 自取。
+resources/app/vendor/live2dcubismcore.min.js
+
+# Live2D 模型素材：CC BY-NC-SA 4.0，授权范围是「随本程序分发」，不是「源码仓库公开再分发」。
+# 详见 LICENSE-MODEL.txt。用户按 docs/MODEL-SETUP.md 自取。
+resources/app/assets/model/
+
+# ---- 运行时与本地配置 ----
+# 端口令牌、API Key、窗口位置、调试日志
+pet-data/
+*.petdata
+config.local.json
+.env
+.env.*
+!.env.example

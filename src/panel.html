@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:; font-src 'self' file: data:; connect-src 'self' file: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>DS 鲸鱼娘 · 控制面板</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <div class="panel">
+      <div class="head">
+        <div class="title">
+          <span class="dot"></span>
+          DS 鲸鱼娘
+          <span class="sub">控制面板</span>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="chat">对话</button>
+        <button class="tab" data-tab="expr">表情库</button>
+        <button class="tab" data-tab="motion">动作</button>
+        <button class="tab" data-tab="settings">设置</button>
+      </div>
+
+      <div class="body">
+        <!-- ---------------------------------------------------------- 对话 -- -->
+        <div class="pane active" data-pane="chat">
+          <div class="mode-tabs" id="mode">
+            <button class="mode-btn active" data-mode="pet">桌宠气泡</button>
+            <button class="mode-btn" data-mode="dsh">发送到 DSH</button>
+            <button class="mode-btn" data-mode="ai">API 直连</button>
+          </div>
+
+          <!-- -------------------------------------------------- 桌宠气泡 -- -->
+          <div class="mode-pane active" data-modepane="pet">
+            <div class="card">
+              <div class="card-title"><span class="bar"></span>说点什么</div>
+              <div class="say-row">
+                <input id="textPet" maxlength="120" placeholder="输入文字，让她说出来…" autocomplete="off" />
+                <button id="sendPet" class="btn primary">发送</button>
+              </div>
+              <div class="chips">
+                <button class="chip" data-text="今天也要加油哦～">加油</button>
+                <button class="chip" data-text="摸摸头，辛苦啦">摸摸头</button>
+                <button class="chip" data-text="咕噜咕噜…鲸鱼在听哦">咕噜</button>
+                <button class="chip" data-text="喵～">喵</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ------------------------------------------------ 发送到 DSH -- -->
+          <div class="mode-pane" data-modepane="dsh">
+            <div class="card">
+              <div class="card-title">
+                <span class="bar"></span>DSH 直连
+                <span id="plState" class="value">未安装</span>
+              </div>
+              <div class="hint-inline" id="plHint">装上插件后，这里才能列工作区、开新会话。</div>
+              <div class="opt-row">
+                <div class="opt-name">安装方式</div>
+              </div>
+              <div class="row">
+                <button id="plCopy" class="btn ghost on">复制安装</button>
+                <button id="plLink" class="btn ghost">链接安装</button>
+              </div>
+              <div class="hint-inline" id="plModeHint">复制：把插件拷进 DSH，稳定独立，卸载桌宠不影响。</div>
+              <div class="row">
+                <button id="plInstall" class="btn primary">一键安装</button>
+                <button id="plUninstall" class="btn ghost">一键卸载</button>
+              </div>
+              <div class="hint-inline" id="plMsg"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span class="bar"></span>会话
+                <button id="wsRefresh" class="mini-btn">刷新</button>
+              </div>
+              <div class="hint-inline" id="wsHint">选一个会话，托盘里说的话就发进它；也可以在这里开新的。</div>
+              <div class="ws-list" id="wsList"></div>
+              <div class="row">
+                <button id="sessMain" class="btn primary">设为主会话</button>
+                <button id="sessNew" class="btn ghost">开新会话</button>
+              </div>
+              <div class="row">
+                <button id="guiOpen" class="btn ghost">打开 DSH 界面</button>
+                <button id="sessMainClear" class="btn ghost">取消主会话</button>
+              </div>
+              <div class="hint-inline" id="mainHint"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span class="bar"></span>桌宠人设
+                <button id="personaOpen" class="mini-btn">编辑</button>
+              </div>
+              <div class="hint-inline" id="personaHint">人设词写进主会话的记忆里，每轮都会带上，不用每次开头重复。</div>
+              <div class="row">
+                <button id="personaWrite" class="btn ghost">写入主会话</button>
+              </div>
+              <div class="hint-inline" id="personaMsg"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span class="bar"></span>说点什么</div>
+              <div class="say-row">
+                <input id="textDsh" maxlength="120" placeholder="输入文字，发送到 DSH 对话…" autocomplete="off" />
+                <button id="sendDsh" class="btn primary">发送</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- --------------------------------------------------- API 直连 -- -->
+          <div class="mode-pane" data-modepane="ai">
+            <div class="card">
+              <div class="card-title">
+                <span class="bar"></span>DeepSeek API
+                <span id="aiState" class="value">未设置</span>
+                <button id="keyOpen" class="mini-btn">设置 Key</button>
+              </div>
+              <div class="hint-inline" id="aiHint">配上 DeepSeek 官网 Key，就能用「API 直连」直接和她聊天。</div>
+              <div class="row">
+                <button id="promptOpen" class="btn ghost">编辑人设提示词</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span class="bar"></span>说点什么</div>
+              <div class="say-row">
+                <input id="textAi" maxlength="120" placeholder="问她一句，DeepSeek 直接回答…" autocomplete="off" />
+                <button id="sendAi" class="btn primary">发送</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- -------------------------------------------------------- 表情库 -- -->
+        <div class="pane" data-pane="expr">
+          <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>表情库
+              <span class="value" id="exprCount">0 个</span>
+              <button id="exprClear" class="mini-btn">全部清除</button>
+            </div>
+            <div class="hint-inline">点一下切换，多个可以叠加；同一张再点一次取消。</div>
+            <div class="cat-tabs" id="catTabs">
+              <button class="cat-tab active" data-cat="all">全部</button>
+              <button class="cat-tab" data-cat="mood">情绪</button>
+              <button class="cat-tab" data-cat="face">神情</button>
+              <button class="cat-tab" data-cat="wear">装扮</button>
+              <button class="cat-tab" data-cat="prop">道具</button>
+              <button class="cat-tab" data-cat="whale">鲸鱼</button>
+            </div>
+            <div class="expr-grid" id="exprGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="bar"></span>当前叠加</div>
+            <div class="chips" id="activeList">
+              <span class="hint-inline" id="activeEmpty">还没有开启任何表情</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------------------------------------------------------- 动作 -- -->
+        <div class="pane" data-pane="motion">
+          <div class="card">
+            <div class="card-title"><span class="bar"></span>动作</div>
+            <div class="hint-inline">每个动作播一次，播完自动回到待机。</div>
+            <div class="chips" id="motionList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="bar"></span>互动</div>
+            <div class="chips">
+              <button class="chip" data-poke="1">戳一下</button>
+              <button class="chip" data-cancel="1">取消动作</button>
+              <button class="chip" data-resetall="1">重置画面</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------------------------------------------------------- 设置 -- -->
+        <div class="pane" data-pane="settings">
+          <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>桌宠大小
+              <span id="scaleVal" class="value">100%</span>
+            </div>
+            <input id="scale" type="range" min="70" max="140" step="5" value="100" />
+            <div class="row">
+              <button id="smaller" class="btn ghost">小一点</button>
+              <button id="bigger" class="btn ghost">大一点</button>
+              <button id="scaleReset" class="btn ghost">重置</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>快捷键
+              <span id="hkState" class="value">启用</span>
+              <button id="hkOpen" class="mini-btn">设置快捷键</button>
+            </div>
+            <div class="hint-inline" id="hkHint">Ctrl+Alt+1 … 8 播放动作，Ctrl+Alt+Q/W/D/R 切换分页</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>托盘按键
+              <span id="trayState" class="value">开启</span>
+            </div>
+            <div class="row">
+              <button id="trayOn" class="btn ghost">打开托盘按键</button>
+              <button id="trayOff" class="btn ghost">关闭托盘按键</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="bar"></span>显示与操作</div>
+            <div class="opt-row">
+              <div class="opt-name">置顶</div>
+              <button id="layerSwitch" class="switch on" role="switch" aria-checked="true" title="置顶"><i class="knob"></i></button>
+            </div>
+            <div class="opt-row">
+              <div class="opt-name">鼠标穿透</div>
+              <button id="ctSwitch" class="switch" role="switch" aria-checked="false" title="鼠标穿透"><i class="knob"></i></button>
+            </div>
+            <div class="opt-row">
+              <div class="opt-name">透明度</div>
+              <span id="opacityVal" class="value">100%</span>
+            </div>
+            <input id="opacity" type="range" min="30" max="100" step="5" value="100" />
+            <div class="row">
+              <button id="opacityReset" class="btn ghost">恢复不透明</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="bar"></span>作息</div>
+            <div class="opt-row">
+              <div class="opt-name">按时间切换状态</div>
+              <button id="schSwitch" class="switch on" role="switch" aria-checked="true" title="作息"><i class="knob"></i></button>
+            </div>
+            <div class="opt-row">
+              <div class="opt-name">整点报时</div>
+              <button id="chimeSwitch" class="switch" role="switch" aria-checked="false" title="整点报时"><i class="knob"></i></button>
+            </div>
+            <div class="opt-row">
+              <div class="opt-name">久坐提醒</div>
+              <button id="sitSwitch" class="switch on" role="switch" aria-checked="true" title="久坐提醒"><i class="knob"></i></button>
+            </div>
+            <div class="opt-row">
+              <div class="opt-name">随机小动作</div>
+              <button id="idleSwitch" class="switch on" role="switch" aria-checked="true" title="随机小动作"><i class="knob"></i></button>
+            </div>
+            <div class="hint-inline" id="schHint">她会在早上犯困、午后打盹、深夜催你睡觉</div>
+          </div>
+
+          <div class="card">
+                      <div class="card">
+            <div class="card-title"><span class="bar"></span>窗口</div>
+            <div class="opt-row">
+              <div class="opt-name">开机自启</div>
+              <button id="autoSwitch" class="switch" role="switch" aria-checked="false" title="开机自启"><i class="knob"></i></button>
+            </div>
+            <div class="hint-inline" id="autoHint">开机后不会自动启动</div>
+            <div class="actions">
+              <button id="hide" class="btn">隐藏桌宠</button>
+              <button id="quit" class="btn danger">退出桌宠</button>
+            </div>
+            <div class="hint-inline">滚轮缩放 · 右键快捷菜单 · 双击拍照</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="hint" id="hint">拖动标题栏可移动面板 · 快捷键 Ctrl + Alt + O</div>
+
+      <div id="keyOverlay" class="overlay hidden" aria-hidden="true">
+        <div class="overlay-card" role="dialog" aria-modal="true" aria-label="DeepSeek API Key">
+          <div class="overlay-head">
+            <span class="overlay-title">DeepSeek API Key</span>
+            <button id="keyClose" class="icon-btn" title="关闭 (Esc)">×</button>
+          </div>
+          <div class="overlay-body">
+            <div class="key-row">
+              <input id="apiKey" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false" />
+              <button id="keyEye" class="btn ghost eye-btn" title="显示 / 隐藏">👁</button>
+            </div>
+            <div class="hint-inline">
+              只认 <b>DeepSeek 官网</b>的 Key（platform.deepseek.com → API Keys）。只存在本机
+              <code>data\secret.json</code>，不上传、不写日志。
+            </div>
+            <div class="row">
+              <button id="apiSave" class="btn primary">保存</button>
+              <button id="aiClear" class="btn ghost">清除</button>
+            </div>
+            <div class="key-msg" id="keyMsg"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="promptOverlay" class="overlay hidden" aria-hidden="true">
+        <div class="overlay-card" role="dialog" aria-modal="true" aria-label="人设提示词">
+          <div class="overlay-head">
+            <span class="overlay-title">人设提示词</span>
+            <button id="promptClose" class="icon-btn" title="关闭 (Esc)">×</button>
+          </div>
+          <div class="overlay-body">
+            <div class="hint-inline">这段文字会作为 system 提示词发给模型，决定她怎么说话。留空则用默认人设。</div>
+            <textarea id="promptText" class="prompt-area" spellcheck="false" placeholder="例如：你是「DS 鲸鱼娘」，说话软萌，每次回答不超过 60 字…"></textarea>
+            <div class="row">
+              <button id="promptReset" class="btn ghost">恢复默认</button>
+              <button id="promptSave" class="btn primary">保存</button>
+            </div>
+            <div class="key-msg" id="promptMsg"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hkOverlay" class="overlay hidden" aria-hidden="true">
+        <div class="overlay-card" role="dialog" aria-modal="true" aria-label="快捷键">
+          <div class="overlay-head">
+            <span class="overlay-title">快捷键</span>
+            <button id="hkClose" class="icon-btn" title="关闭 (Esc)">×</button>
+          </div>
+          <div class="overlay-body">
+            <div class="hk-switch-row">
+              <span class="hk-switch-label">启用快捷键</span>
+              <button id="hkToggle" class="switch on" role="switch" aria-checked="true" title="启用 / 停用"><i class="knob"></i></button>
+            </div>
+            <div class="hk-tabs" id="hkTabs">
+              <button class="hk-tab active" data-hkcat="motion">动作</button>
+              <button class="hk-tab" data-hkcat="expr">表情</button>
+              <button class="hk-tab" data-hkcat="ui">面板</button>
+            </div>
+            <div class="hk-list" id="hkList"></div>
+            <div class="row">
+              <button id="hkReset" class="btn ghost">恢复默认</button>
+              <button id="hkDone" class="btn primary">完成</button>
+            </div>
+            <div class="key-msg" id="hkMsg"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="panel.js"></script>
+  </body>
+</html>

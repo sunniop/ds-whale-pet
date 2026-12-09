@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:; font-src 'self' file: data:; connect-src 'self' file: http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>DS鲸鱼娘</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <div id="tray-keys"></div>
+
+    <div id="bubble" class="hidden" aria-live="polite">
+      <div id="bubble-progress" class="hidden">
+        <div class="prog-track"><div class="prog-bar"></div></div>
+        <div id="bubble-progress-text"></div>
+      </div>
+      <div id="bubble-text"></div>
+      <div id="bubble-choices"></div>
+      <div id="bubble-tail"></div>
+    </div>
+
+    <div id="status" class="hidden"></div>
+
+    <script src="../vendor/live2dcubismcore.min.js"></script>
+    <script src="../vendor/pixi.min.js"></script>
+    <script src="../vendor/cubism4.min.js"></script>
+    <script src="renderer.js"></script>
+  </body>
+</html>

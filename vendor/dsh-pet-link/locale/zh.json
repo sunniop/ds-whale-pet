@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "桌宠直连",
+    "description": "让桌面宠物直接在本 Harness 里挑一个工作区开一个新会话，不依赖窗口自动化。",
+    "detail": "docs/DETAIL.md"
+  }
+}

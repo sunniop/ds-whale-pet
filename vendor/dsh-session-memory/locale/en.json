@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session Memory",
+    "description": "Gives every conversation its own memory: notes are stored per session, injected into that session's prompt, and readable or editable through memory tools."
+  }
+}
