@@ -1218,3 +1218,37 @@ input[type="range"]::-webkit-slider-thumb:hover {
   color: #fff;
   font-weight: 700;
 }
+
+/* ------------------------------------------------------------------ 更新 -- */
+.upd-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 170, 200, 0.28);
+  overflow: hidden;
+  margin: 2px 0 1px;
+}
+
+.upd-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pink), #c3a2e8);
+  transition: width 0.2s linear;
+}
+
+.upd-bar.hidden {
+  display: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#updHint.ok {
+  color: #2e9e6b;
+}
+
+#updHint.err {
+  color: #d9534f;
+}

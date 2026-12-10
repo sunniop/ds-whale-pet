@@ -8,6 +8,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { createSchedule } = require('./schedule');
+const { createUpdater } = require('./updater');
 
 const APP_DIR = path.join(__dirname, '..');
 // 运行时数据（窗口位置、端口令牌、API Key、调试日志）一律不写进程序目录，
@@ -1741,6 +1742,35 @@ function initSchedule() {
   schedule.start();
 }
 
+// --------------------------------------------------------------- updater ----
+// 自动更新：不碰 GitHub API（匿名配额会被耗尽），只走 release 资产的固定 URL。
+let updater = null;
+
+function initUpdater() {
+  updater = createUpdater({
+    appDir: path.dirname(app.getPath('exe')),
+    dataDir: DATA_DIR,
+    exePath: app.getPath('exe'),
+    version: app.getVersion(),
+    isPackaged: app.isPackaged,
+    log: (m) => {
+      if (DEBUG_LOG) console.log(m);
+    },
+    onState: (s) => {
+      if (panel && !panel.isDestroyed()) {
+        try {
+          panel.webContents.send('update:state', s);
+        } catch {}
+      }
+    },
+  });
+  // 启动 30 秒后静默查一次，之后每 6 小时
+  setTimeout(() => {
+    updater.startAuto(6 * 3600 * 1000);
+    updater.check({ silent: true }).catch(() => {});
+  }, 30000);
+}
+
 // -------------------------------------------------------------- hotkeys ----
 // 三类快捷键：motion 播动作 / expr 切表情 / ui 切面板分页
 const DEFAULT_HOTKEYS = {
@@ -1912,6 +1942,28 @@ ipcMain.handle('pet:hotkeys-bind', (e, motion, acc) => {
   }
 });
 ipcMain.handle('pet:hotkeys-reset', () => ({ ...resetHotkeys(), ok: true }));
+ipcMain.handle('pet:update-status', () => (updater ? updater.status() : null));
+ipcMain.handle('pet:update-check', async () => {
+  if (!updater) return { ok: false, error: 'updater not ready' };
+  return await updater.check({ silent: false });
+});
+ipcMain.handle('pet:update-prepare', async () => {
+  if (!updater) return { ok: false, error: 'updater not ready' };
+  try {
+    const r = await updater.prepare();
+    return { ok: true, mode: r.mode, version: r.version };
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  }
+});
+ipcMain.handle('pet:update-apply', async () => {
+  if (!updater) return { ok: false, error: 'updater not ready' };
+  const prep = updater.pending();
+  if (!prep) return { ok: false, error: '还没有准备好的更新包' };
+  updater.launchApply(prep);
+  setTimeout(() => app.quit(), 600);
+  return { ok: true, restarting: true };
+});
 
 // ---------------------------------------------------------------- commands ----
 async function sendClick(wc, x, y) {
@@ -1947,6 +1999,19 @@ async function runCommand(cmd) {
       progressOn = on;
       const r = await sendCmd('progress', { on, label: cmd.label == null ? '' : String(cmd.label) });
       return r;
+    }
+    case 'update-status': {
+      if (!updater) throw new Error('updater not ready');
+      return updater.status();
+    }
+    case 'update-check': {
+      if (!updater) throw new Error('updater not ready');
+      return await updater.check({ silent: false });
+    }
+    case 'update-prepare': {
+      if (!updater) throw new Error('updater not ready');
+      const r = await updater.prepare();
+      return { ok: true, mode: r.mode, version: r.version };
     }
     case 'schedule': {
       if (!schedule) throw new Error('schedule not ready');
@@ -2407,10 +2472,12 @@ if (!gotLock) {
     globalShortcut.register('CommandOrControl+Alt+O', () => togglePanel());
     applyHotkeys();
     initSchedule();
+    initUpdater();
   });
 
   app.on('will-quit', () => {
     if (schedule) schedule.stop();
+    if (updater) updater.stopAuto();
     globalShortcut.unregisterAll();
   });
 

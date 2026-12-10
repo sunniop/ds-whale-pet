@@ -39,4 +39,9 @@ contextBridge.exposeInMainWorld('panel', {
   hotkeysSet: (on) => ipcRenderer.invoke('pet:hotkeys-set', on),
   hotkeysBind: (motion, acc) => ipcRenderer.invoke('pet:hotkeys-bind', motion, acc),
   hotkeysReset: () => ipcRenderer.invoke('pet:hotkeys-reset'),
+  updateStatus: () => ipcRenderer.invoke('pet:update-status'),
+  updateCheck: () => ipcRenderer.invoke('pet:update-check'),
+  updatePrepare: () => ipcRenderer.invoke('pet:update-prepare'),
+  updateApply: () => ipcRenderer.invoke('pet:update-apply'),
+  onUpdate: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
 });

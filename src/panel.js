@@ -1349,6 +1349,101 @@
     api.closePanel();
   });
 
+  // ---- 更新 ----
+  const updHint = document.getElementById('updHint');
+  const updState = document.getElementById('updState');
+  const updBar = document.getElementById('updBar');
+  const updFill = document.getElementById('updBarFill');
+  const updCheck = document.getElementById('updCheck');
+  const updApply = document.getElementById('updApply');
+
+  function updText(msg, kind) {
+    updHint.textContent = msg;
+    updHint.className = 'hint-inline' + (kind ? ' ' + kind : '');
+  }
+
+  function renderUpdate(s) {
+    if (!s) return;
+    updState.textContent = 'v' + (s.current || '');
+    if (!s.packaged) {
+      updText('开发模式，不检查更新');
+      updCheck.disabled = true;
+      return;
+    }
+    const p = s.progress;
+    if (s.phase === 'downloading' && p) {
+      updBar.classList.remove('hidden');
+      updFill.style.width = (p.pct == null ? 0 : p.pct) + '%';
+      const mb = (n) => (n / 1048576).toFixed(1);
+      updText('正在下载 ' + (p.pct == null ? mb(p.got) + ' MB' : p.pct + '%  (' + mb(p.got) + ' / ' + mb(p.total) + ' MB)'));
+      updCheck.disabled = true;
+      updApply.classList.add('hidden');
+      return;
+    }
+    updBar.classList.add('hidden');
+    updCheck.disabled = false;
+    if (s.phase === 'checking') {
+      updText('正在检查…');
+      return;
+    }
+    if (s.phase === 'verifying') {
+      updText('正在校验安装包…');
+      updApply.classList.add('hidden');
+      return;
+    }
+    if (s.phase === 'latest') {
+      updText('已是最新版本', 'ok');
+      updApply.classList.add('hidden');
+      return;
+    }
+    if (s.phase === 'available') {
+      updText('发现新版本 v' + s.latest + (s.notes ? ' · ' + s.notes : ''), 'ok');
+      updApply.classList.remove('hidden');
+      updApply.textContent = '更新到 v' + s.latest;
+      return;
+    }
+    if (s.phase === 'ready') {
+      updText('更新包已就绪，重启后生效', 'ok');
+      updApply.classList.remove('hidden');
+      updApply.textContent = '立即重启更新';
+      return;
+    }
+    if (s.phase === 'error') {
+      updText('检查失败：' + s.error, 'err');
+      return;
+    }
+    updText('检查新版本');
+  }
+
+  updCheck.addEventListener('click', async () => {
+    updCheck.disabled = true;
+    updText('正在检查…');
+    const r = await api.updateCheck();
+    updCheck.disabled = false;
+    if (!r || !r.ok) return updText('检查失败：' + ((r && r.error) || '网络不通'), 'err');
+    renderUpdate(await api.updateStatus());
+  });
+
+  updApply.addEventListener('click', async () => {
+    const st = await api.updateStatus();
+    if (st && st.phase === 'ready') {
+      updText('正在重启…');
+      await api.updateApply();
+      return;
+    }
+    updApply.disabled = true;
+    updText('正在下载更新包…');
+    const r = await api.updatePrepare();
+    updApply.disabled = false;
+    if (!r || !r.ok) return updText('更新失败：' + ((r && r.error) || '未知错误'), 'err');
+    updText('更新包已就绪，点「立即重启更新」生效', 'ok');
+    updApply.classList.remove('hidden');
+    updApply.textContent = '立即重启更新';
+  });
+
+  api.onUpdate(renderUpdate);
+  api.updateStatus().then(renderUpdate);
+
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (els.promptOverlay && !els.promptOverlay.classList.contains('hidden')) {

@@ -1,55 +1,17 @@
 {
-  "name": "ds-whale-pet-repo",
-  "version": "1.4.8",
-  "private": true,
-  "description": "DS Whale Pet - Live2D desktop pet (source repository)",
-  "license": "MIT",
-  "author": {
-    "name": "DS鲸鱼娘桌宠 发布者"
-  },
-  "main": "resources/app/src/main.js",
-  "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win --x64",
-    "pack": "electron-builder --win --x64 --dir"
-  },
-  "devDependencies": {
-    "electron": "33.4.11",
-    "electron-builder": "^24.13.3"
-  },
-  "build": {
-    "appId": "com.dswhale.pet",
-    "productName": "DS鲸鱼娘桌宠",
-    "asar": false,
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
+    "name": "ds-whale-pet",
+    "version": "1.4.14",
+    "private": true,
+    "description": "DS Whale Pet - Live2D desktop pet controllable via local HTTP API",
+    "main": "src/main.js",
+    "scripts": {
+        "start": "electron ."
     },
-    "files": [
-      "resources/app/**/*",
-      "!resources/app/assets/model/**",
-      "!resources/app/vendor/live2dcubismcore.min.js"
-    ],
-    "extraResources": [
-      {
-        "from": "resources/app/assets/model",
-        "to": "app/assets/model"
-      },
-      {
-        "from": "resources/app/vendor/live2dcubismcore.min.js",
-        "to": "app/vendor/live2dcubismcore.min.js"
-      }
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "resources/app/assets/icon.png"
+    "dependencies": {
+        "pixi-live2d-display": "0.4.0",
+        "pixi.js": "7.4.2"
+    },
+    "devDependencies": {
+        "electron": "33.4.11"
     }
-  }
 }
