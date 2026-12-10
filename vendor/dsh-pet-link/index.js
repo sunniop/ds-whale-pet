@@ -134,6 +134,35 @@ function recordText(record) {
 }
 
 /**
+ * Reduce one committed event to the little the pet needs to pick a face.
+ *
+ * A running turn logs a few hundred events; only the handful that say *what is
+ * happening right now* matter here, so everything else collapses to `null`.
+ *
+ * @param event - one committed Session event.
+ * @returns the activity slice, or `null` when the event says nothing about it.
+ */
+function activityOf(event) {
+  if (event === null || typeof event !== 'object') return null
+  const type = event.type
+  const seq = event.seq
+  if (type === 'turn/start') return { seq, type }
+  if (type === 'tool/call') {
+    return { seq, type, name: typeof event.data?.name === 'string' ? event.data.name : null }
+  }
+  if (type === 'tool/result') {
+    return { seq, type, name: null, isError: event.data?.message?.isError === true }
+  }
+  if (type === 'assistant/message') return { seq, type }
+  if (type === 'turn/end') {
+    const reason = event.data?.reason
+    const kind = typeof reason === 'string' ? reason : typeof reason?.kind === 'string' ? reason.kind : null
+    return { seq, type, reason: kind }
+  }
+  return null
+}
+
+/**
  * @param ctx - Host context that owns the web server and the workspace registry.
  */
 export function apply(ctx) {
@@ -231,7 +260,7 @@ export function apply(ctx) {
 
     /** The pet's liveness probe; it also proves the plugin is active. */
     route(`${ROUTE}/ping`, 'GET', async () => ({
-      body: { ok: true, name, version: '2.1.1', canCreate: sessions() !== undefined },
+      body: { ok: true, name, version: '2.1.2', canCreate: sessions() !== undefined },
     }))
 
     route(`${ROUTE}/workspaces`, 'GET', guarded(async () => ({
@@ -382,6 +411,52 @@ export function apply(ctx) {
           cursor: value?.state?.cursor ?? null,
           truncated: value?.output?.truncated === true,
           messages,
+        },
+      }
+    }))
+
+    /**
+     * What is this Session doing *right now*?
+     *
+     * `/reply` only speaks when the turn is over, which leaves the pet frozen
+     * for the whole time a long task runs. This endpoint is the cheap poll the
+     * pet runs meanwhile: it reads the tail of the log and reports the newest
+     * `turn/start`, `tool/call`, `tool/result` and `turn/end`, which is enough
+     * to tell "thinking" from "running a command" from "wrote a file".
+     *
+     * Read-only by construction: `events` never activates or observes the
+     * Session, so polling this cannot keep a closed Session alive.
+     */
+    route(`${ROUTE}/activity`, 'POST', guarded(async (req) => {
+      const body = await readJson(req)
+      const sessionId = typeof body.sessionId === 'string' && body.sessionId !== '' ? body.sessionId : undefined
+      if (sessionId === undefined) return { status: 400, body: { ok: false, error: 'sessionId is required' } }
+      const controller = sessions()
+      if (controller === undefined) return { status: 503, body: { ok: false, error: 'sessionController/unavailable' } }
+      const afterSeq = Number.isFinite(body.afterSeq) ? Math.round(body.afterSeq) : -1
+
+      let page
+      try {
+        page = await controller.events({ address: { kind: 'session', sessionId }, maxMessages: 40 }, callSignal(15000))
+      } catch (error) {
+        return { status: 500, body: { ok: false, error: 'events failed — ' + messageOf(error) } }
+      }
+
+      const records = Array.isArray(page?.records) ? page.records : []
+      const items = []
+      for (const record of records) {
+        const slice = activityOf(record?.event)
+        if (slice !== null && slice.seq > afterSeq) items.push(slice)
+      }
+      // Newest wins: the pet only draws one face, so the tail is the whole answer.
+      const latest = items.length === 0 ? null : items[items.length - 1]
+      return {
+        body: {
+          ok: true,
+          cursor: page?.cursor ?? null,
+          latest,
+          // The whole tail lets the pet distinguish "tool failed" from "tool ran".
+          recent: items.slice(-6),
         },
       }
     }))

@@ -17,8 +17,9 @@
     hide: document.getElementById('hide'),
     quit: document.getElementById('quit'),
     hint: document.getElementById('hint'),
-    trayOn: document.getElementById('trayOn'),
-    trayOff: document.getElementById('trayOff'),
+    traySwitch: document.getElementById('traySwitch'),
+  emoSwitch: document.getElementById('emoSwitch'),
+  emoState: document.getElementById('emoState'),
     trayState: document.getElementById('trayState'),
     apiKey: document.getElementById('apiKey'),
     apiSave: document.getElementById('apiSave'),
@@ -282,12 +283,17 @@
   }
 
   function applyScale(percent, save = true) {
-    const value = Math.min(140, Math.max(70, Math.round(percent)));
+    const value = Math.min(180, Math.max(50, Math.round(percent)));
     els.scale.value = String(value);
     els.scaleVal.textContent = value + '%';
     clearTimeout(scaleTimer);
     scaleTimer = setTimeout(async () => {
-      await run({ action: 'scale', value: value / 100 });
+      const r = await run({ action: 'scale', value: value / 100 });
+      // 屏幕装不下时主进程会把比例压回来，滑块跟着回到真实值
+      if (r && typeof r.percent === 'number' && r.percent !== value) {
+        els.scale.value = String(r.percent);
+        els.scaleVal.textContent = r.percent + '%';
+      }
       await refresh();
     }, save ? 120 : 0);
   }
@@ -303,12 +309,18 @@
       }).catch(() => {});
     }
     if (api.schedule) api.schedule().then((s) => s && renderSchedule(s)).catch(() => {});
+    if (api.emotion) renderEmotion();
     if (!status || !status.window) return;
     const raw = Math.round((status.window.width / BASE_WIDTH) * 100);
-    const percent = Math.max(70, Math.min(140, Math.round(raw / 5) * 5));
+    const percent = Math.max(50, Math.min(180, Math.round(raw / 5) * 5));
     els.scale.value = String(percent);
     els.scaleVal.textContent = percent + '%';
-    els.trayState.textContent = status.trayKeys === false ? '关闭' : '开启';
+    const trayOn = status.trayKeys !== false;
+    els.trayState.textContent = trayOn ? '开启' : '关闭';
+    if (els.traySwitch) {
+      els.traySwitch.classList.toggle('on', trayOn);
+      els.traySwitch.setAttribute('aria-checked', trayOn ? 'true' : 'false');
+    }
     activeExpressions = (status.activeExpressions || []).slice();
     renderExpressions();
     renderActiveTags();
@@ -831,13 +843,42 @@
   async function setTray(on) {
     const r = await run({ action: 'traykeys', on });
     if (r) {
-      els.trayState.textContent = r.enabled === false ? '关闭' : '开启';
+      const enabled = r.enabled !== false;
+      els.trayState.textContent = enabled ? '开启' : '关闭';
+      els.traySwitch.classList.toggle('on', enabled);
+      els.traySwitch.setAttribute('aria-checked', enabled ? 'true' : 'false');
       hint(on ? '画纸上的返回 / 编辑 / 擦除 可以点了' : '托盘按键已关闭，点图标不再触发');
     }
   }
 
-  els.trayOn.addEventListener('click', () => setTray(true));
-  els.trayOff.addEventListener('click', () => setTray(false));
+  els.traySwitch.addEventListener('click', () => {
+    setTray(!els.traySwitch.classList.contains('on'));
+  });
+
+  // ------------------------------------------------------------- 情绪反馈 --
+  async function renderEmotion() {
+    try {
+      const r = await api.emotion();
+      const on = !r || r.on !== false;
+      els.emoState.textContent = on ? '开启' : '关闭';
+      els.emoSwitch.classList.toggle('on', on);
+      els.emoSwitch.setAttribute('aria-checked', on ? 'true' : 'false');
+    } catch {}
+  }
+
+  els.emoSwitch.addEventListener('click', async () => {
+    const next = !els.emoSwitch.classList.contains('on');
+    try {
+      const r = await api.emotionSet(next);
+      const on = !!(r && r.on);
+      els.emoState.textContent = on ? '开启' : '关闭';
+      els.emoSwitch.classList.toggle('on', on);
+      els.emoSwitch.setAttribute('aria-checked', on ? 'true' : 'false');
+      hint(on ? '她会在回复时跟着内容换表情了' : '情绪反馈已关闭');
+    } catch (e) {
+      hint('设置失败：' + e.message);
+    }
+  });
 
   // ------------------------------------------------------ 置顶 / 穿透 / 透明度 --
   function renderLayer(s) {
@@ -1366,10 +1407,15 @@
     if (sig === lastSig) return;
     lastSig = sig;
     activeExpressions = (s.activeExpressions || []).slice();
-    const percent = Math.max(70, Math.min(140, Math.round((s.window.width / BASE_WIDTH) * 100 / 5) * 5));
+    const percent = Math.max(50, Math.min(180, Math.round((s.window.width / BASE_WIDTH) * 100 / 5) * 5));
     els.scale.value = String(percent);
     els.scaleVal.textContent = percent + '%';
-    els.trayState.textContent = s.trayKeys === false ? '关闭' : '开启';
+    const trayOn = s.trayKeys !== false;
+    els.trayState.textContent = trayOn ? '开启' : '关闭';
+    if (els.traySwitch) {
+      els.traySwitch.classList.toggle('on', trayOn);
+      els.traySwitch.setAttribute('aria-checked', trayOn ? 'true' : 'false');
+    }
     renderExpressions();
     renderActiveTags();
     renderLayer(s);

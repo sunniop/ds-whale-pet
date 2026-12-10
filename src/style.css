@@ -210,3 +210,27 @@ body {
 #status.show {
   display: block !important;
 }
+
+/* 滚轮 / 右键调大小时在画面中央浮一下当前比例，1.2 秒后自己消失 */
+#zoom-hud {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.94);
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgba(30, 30, 40, 0.78);
+  color: #ffd7e6;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  opacity: 0;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  pointer-events: none;
+  z-index: 12;
+}
+
+#zoom-hud.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}

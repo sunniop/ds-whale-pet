@@ -1,6 +1,6 @@
 {
     "name":  "dsh-pet-link",
-    "version":  "2.1.1",
+    "version": "2.1.2",
     "private":  true,
     "type":  "module",
     "description":  "Lets the desktop pet create a real DeepSeek Harness session and send prompts while the GUI is closed.",

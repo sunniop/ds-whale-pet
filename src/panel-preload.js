@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('panel', {
   aiSay: (text) => ipcRenderer.invoke('pet:ai-say', text),
   aiPrompt: () => ipcRenderer.invoke('pet:ai-prompt'),
   aiPromptSet: (text) => ipcRenderer.invoke('pet:ai-prompt-set', text),
+  emotion: () => ipcRenderer.invoke('pet:emotion-get'),
+  emotionSet: (on) => ipcRenderer.invoke('pet:emotion-set', on),
   version: () => ipcRenderer.invoke('pet:version'),
   pluginStatus: () => ipcRenderer.invoke('pet:plugin-status'),
   pluginInstall: (mode, profile) => ipcRenderer.invoke('pet:plugin-install', mode, profile),

@@ -90,7 +90,13 @@ function saveConfig(patch) {
   return cfg;
 }
 
-function workArea() {
+// 多显示器：优先取桌宠当前所在的那块屏幕，取不到再退回主屏。
+// 之前一律用 getPrimaryDisplay，桌宠拖到副屏后「回到右下角」和缩放都会把它拽回主屏。
+function workArea(bounds) {
+  try {
+    if (bounds) return screen.getDisplayMatching(bounds).workArea;
+    if (win && !win.isDestroyed()) return screen.getDisplayMatching(win.getBounds()).workArea;
+  } catch {}
   return screen.getPrimaryDisplay().workArea;
 }
 
@@ -102,7 +108,7 @@ function defaultBounds() {
 }
 
 function clampToScreen(b) {
-  const wa = workArea();
+  const wa = workArea(b);
   return {
     x: Math.min(Math.max(b.x, wa.x - 40), wa.x + wa.width - 120),
     y: Math.min(Math.max(b.y, wa.y - 40), wa.y + wa.height - 120),
@@ -112,8 +118,8 @@ function clampToScreen(b) {
 // keep the window's bottom edge above the taskbar
 function keepAboveTaskbar() {
   if (!win) return;
-  const wa = workArea();
   const b = win.getBounds();
+  const wa = workArea(b);
   let { x, y } = b;
   let changed = false;
   if (y + b.height > wa.y + wa.height - 4) {
@@ -128,6 +134,73 @@ function keepAboveTaskbar() {
     win.setPosition(Math.round(x), Math.round(y));
     saveConfig({ x: Math.round(x), y: Math.round(y) });
   }
+}
+
+// 缩放时贴着哪条边就固定哪条边：窗口在右侧就往左长，在左侧就往右长，
+// 否则每次滚轮都会把桌宠从原来贴着的位置推开，越缩越偏。
+function scaleAnchor(b, wa) {
+  const nearRight = wa.x + wa.width - (b.x + b.width) <= 48;
+  const nearLeft = b.x - wa.x <= 48;
+  const nearBottom = wa.y + wa.height - (b.y + b.height) <= 48;
+  const nearTop = b.y - wa.y <= 48;
+  return {
+    ax: nearRight ? 'right' : nearLeft ? 'left' : 'center',
+    ay: nearBottom ? 'bottom' : nearTop ? 'top' : 'center',
+  };
+}
+
+async function applyScale(raw, opts = {}) {
+  if (!win || win.isDestroyed()) throw new Error('pet not ready');
+  if (moveTimer) {
+    clearInterval(moveTimer);
+    moveTimer = null;
+  }
+  const b = win.getBounds();
+  const wa = workArea(b);
+  // 先按当前屏幕能装下多大收敛一次，否则 1.8× 在小屏上会顶出屏幕
+  const maxByW = (wa.width - 8) / DEFAULT_SIZE.width;
+  const maxByH = (wa.height - 8) / DEFAULT_SIZE.height;
+  const cap = Math.max(0.5, Math.min(1.8, maxByW, maxByH));
+  const value = Math.max(0.5, Math.min(cap, Math.round(Number(raw || 1) * 100) / 100));
+  const w = Math.round(DEFAULT_SIZE.width * value);
+  const h = Math.round(DEFAULT_SIZE.height * value);
+  const auto = scaleAnchor(b, wa);
+  const ax = opts.anchor && opts.anchor !== 'auto' ? String(opts.anchor) : auto.ax;
+  const ay = opts.anchor && opts.anchor !== 'auto' ? String(opts.anchor) : auto.ay;
+  let x;
+  let y;
+  if (ax === 'left') x = b.x;
+  else if (ax === 'right') x = b.x + b.width - w;
+  else x = b.x + Math.round((b.width - w) / 2);
+  if (ay === 'top') y = b.y;
+  else if (ay === 'bottom') y = b.y + b.height - h;
+  else y = b.y + Math.round((b.height - h) / 2);
+  x = Math.max(wa.x + 4, Math.min(x, wa.x + wa.width - w - 4));
+  y = Math.max(wa.y + 4, Math.min(y, wa.y + wa.height - h - 4));
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width: w, height: h });
+  saveConfig({ width: w, height: h, x: Math.round(x), y: Math.round(y) });
+  await new Promise((r) => setTimeout(r, 120));
+  if (win && !win.isDestroyed()) win.webContents.send('pet:resize', { width: w, height: h });
+  return { width: w, height: h, scale: Math.round(value * 100) / 100, percent: Math.round(value * 100), anchor: ax + '/' + ay };
+}
+
+// 拔掉副屏、改分辨率、远程桌面断开之后，窗口坐标可能落在不存在的区域里，
+// 这时把它拉回主屏右下角，否则桌宠会「消失」。
+function ensureVisible() {
+  if (!win || win.isDestroyed()) return false;
+  const b = win.getBounds();
+  const displays = screen.getAllDisplays();
+  const visible = displays.some((d) => {
+    const a = d.workArea;
+    const ix = Math.max(0, Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x));
+    const iy = Math.max(0, Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y));
+    return ix > 80 && iy > 80;
+  });
+  if (visible) return false;
+  const def = defaultBounds();
+  win.setBounds({ x: def.x, y: def.y, width: b.width, height: b.height });
+  saveConfig({ x: def.x, y: def.y });
+  return true;
 }
 
 // ----------------------------------------------------------------- events ----
@@ -251,7 +324,16 @@ function createWindow() {
 
   screen.on('display-metrics-changed', () => {
     if (!win) return;
+    ensureVisible();
     keepAboveTaskbar();
+  });
+  screen.on('display-removed', () => {
+    if (!win) return;
+    ensureVisible();
+  });
+  screen.on('display-added', () => {
+    if (!win) return;
+    ensureVisible();
   });
 }
 
@@ -330,7 +412,7 @@ function createPanel(mode) {
     if (mode) panel.webContents.send('panel:mode', mode);
     return;
   }
-  const wa = workArea();
+  const wa = workArea(win && !win.isDestroyed() ? win.getBounds() : null);
   const w = 420;
   const h = Math.min(780, wa.height - 80);
   const b = win ? win.getBounds() : null;
@@ -345,7 +427,7 @@ function createPanel(mode) {
     x: Math.round(x),
     y: Math.round(y),
     minWidth: 380,
-    minHeight: 520,
+    minHeight: 320,
     frame: true,
     transparent: false,
     backgroundColor: '#fff7fa',
@@ -403,7 +485,7 @@ function createCompose(mode) {
     if (mode) compose.webContents.send('compose:mode', mode);
     return;
   }
-  const wa = workArea();
+  const wa = workArea(win && !win.isDestroyed() ? win.getBounds() : null);
   const w = 380;
   const h = 78;
   const b = win ? win.getBounds() : null;
@@ -469,10 +551,40 @@ function startDrag() {
   }, 16);
 }
 
+// 松手时如果离屏幕边缘很近就吸过去，省得每次都要对像素对齐
+const SNAP_PX = 28;
+
+function snapToEdges() {
+  if (!win || win.isDestroyed()) return null;
+  const b = win.getBounds();
+  const wa = workArea(b);
+  let { x, y } = b;
+  let hit = [];
+  if (Math.abs(x - wa.x) <= SNAP_PX) {
+    x = wa.x + 8;
+    hit.push('left');
+  } else if (Math.abs(wa.x + wa.width - (x + b.width)) <= SNAP_PX) {
+    x = wa.x + wa.width - b.width - 8;
+    hit.push('right');
+  }
+  if (Math.abs(y - wa.y) <= SNAP_PX) {
+    y = wa.y + 8;
+    hit.push('top');
+  } else if (Math.abs(wa.y + wa.height - (y + b.height)) <= SNAP_PX) {
+    y = wa.y + wa.height - b.height - 8;
+    hit.push('bottom');
+  }
+  if (!hit.length) return null;
+  win.setPosition(Math.round(x), Math.round(y));
+  saveConfig({ x: Math.round(x), y: Math.round(y) });
+  return hit;
+}
+
 function endDrag() {
   if (dragTimer) clearInterval(dragTimer);
   dragTimer = null;
   if (win) {
+    snapToEdges();
     const [x, y] = win.getPosition();
     saveConfig({ x, y });
     keepAboveTaskbar();
@@ -545,6 +657,15 @@ ipcMain.on('pet:context-menu', () => {
     { type: 'separator' },
     { label: '摇一摇', click: () => sendCmd('poke', {}).catch(() => {}) },
     { label: '换个表情', click: () => sendCmd('random-expression', {}).catch(() => {}) },
+    {
+      label: '大小',
+      submenu: [50, 70, 85, 100, 115, 130, 150, 180].map((p) => ({
+        label: p + '%',
+        type: 'radio',
+        checked: win ? Math.abs(win.getBounds().width - Math.round((DEFAULT_SIZE.width * p) / 100)) < 8 : p === 100,
+        click: () => applyScale(p / 100).catch(() => {}),
+      })),
+    },
     { label: '清除表情', click: () => sendCmd('reset', {}).catch(() => {}) },
     { type: 'separator' },
     { label: '隐藏', click: () => win && win.hide() },
@@ -655,8 +776,11 @@ ipcMain.on('panel:fit', (e, height) => {
   const h = Math.round(Number(height));
   if (!Number.isFinite(h) || h < 260) return;
   const b = panel.getBounds();
+  const cs = panel.getContentSize();
+  const frameH = Math.max(0, b.height - cs[1]); // 标题栏等装饰高度
   const wa = screen.getDisplayMatching(b).workArea;
-  const next = Math.max(260, Math.min(Math.round(h), wa.height - 16));
+  const nextContent = Math.max(260, Math.min(h, wa.height - 16 - frameH));
+  const next = nextContent + frameH;
   if (Math.abs(next - b.height) < 4) return;
   let y = b.y;
   // 变高后若底部溢出，向上贴边
@@ -753,6 +877,59 @@ const AI_SYSTEM =
 function aiSystemPrompt() {
   const custom = String(loadConfig().aiPrompt || '').trim();
   return custom || AI_SYSTEM;
+}
+
+// ---------------------------------------------------------------- emotion ----
+// 情绪反馈：从回复文本里嗅情绪，切表情（少数几条再配个动作）。
+// 纯关键词匹配，不要求模型配合，所以 API 模式和 DSH 直连模式共用一套。
+// 规则按顺序匹配，前面的是强情绪，命中即停。
+const EMOTION_RULES = [
+  { id: 'love', expr: '爱心眼', motion: null, re: /(爱你|喜欢你|亲亲|么么哒|心动|最喜欢主人)/ },
+  { id: 'happy', expr: '开心兴奋', motion: 'paopao', re: /(哈哈|嘿嘿|好耶|太好了|开心|高兴|太棒|真棒|恭喜|搞定啦|完成了|搞定|成功了|通过|已发布|已修好|done|✅)/i },
+  { id: 'cry', expr: '哭', motion: null, re: /(呜呜呜|呜呜|泪目|痛哭|哭了)/ },
+  { id: 'sad', expr: '悲伤', motion: null, re: /(对不起|抱歉|难过|伤心|可惜|遗憾|失败|做不到|帮不上)/ },
+  { id: 'angry', expr: '生气', motion: 'spray', re: /(生气|讨厌|气死|哼！|不许|别闹|警告)/ },
+  { id: 'star', expr: '星星眼', motion: null, re: /(好厉害|太强了|真强|崇拜|哇+|惊呆了|amazing)/i },
+  { id: 'shy', expr: '脸红', motion: null, re: /(害羞|不好意思|别说了|讨厌啦|脸红了)/ },
+  { id: 'naughty', expr: '调皮', motion: null, re: /(才不|偏不|嘻嘻|逗你|开玩笑|就不)/ },
+  { id: 'sleepy', expr: '闭眼口水', motion: null, re: /(好困|困了|想睡|睡觉|晚安|熬夜|打盹)/ },
+  { id: 'dizzy', expr: '晕晕', motion: null, re: /(晕了|好晕|头大|搞不清|太乱了|一团乱)/ },
+  { id: 'confuse', expr: '问号', motion: null, re: /(不知道|不清楚|不确定|没看懂|啥意思|为什么|为啥)/ },
+  { id: 'sweat', expr: '流汗', motion: null, re: /(呃|这个嘛|有点难|尴尬|麻烦|不太好办)/ },
+  { id: 'think', expr: '呆呆眼', motion: null, re: /(让我想想|我想想|思考一下|嗯…|emmm)/i },
+];
+
+let emotionAt = 0;
+let emotionTimer = null;
+let emotionLast = '';
+
+function pickEmotion(text) {
+  const s = String(text || '').trim();
+  if (s.length < 2) return null;
+  // 纯 ASCII 且偏长的大多是代码/日志，别把 if/else 当情绪
+  if (s.length > 40 && /^[\x00-\x7F\s]*$/.test(s)) return null;
+  for (const rule of EMOTION_RULES) if (rule.re.test(s)) return rule;
+  return null;
+}
+
+// 不阻塞回复：拿到就发命令，到点自动收回。
+function applyEmotion(text, opts) {
+  if (loadConfig().emotionOn === false) return null;
+  const rule = pickEmotion(text);
+  if (!rule) return null;
+  const now = Date.now();
+  // 同一个情绪短时间重复触发会闪，1.5s 内同一条只算一次
+  if (rule.id === emotionLast && now - emotionAt < 1500) return rule.id;
+  emotionLast = rule.id;
+  emotionAt = now;
+  sendCmd('expression', { names: [rule.expr], on: true, tag: 'emotion' }).catch(() => {});
+  if (rule.motion) sendCmd('motion', { name: rule.motion }).catch(() => {});
+  if (emotionTimer) clearTimeout(emotionTimer);
+  const hold = (opts && opts.hold) || 4200;
+  emotionTimer = setTimeout(() => {
+    sendCmd('expression', { names: [rule.expr], on: false, tag: 'emotion' }).catch(() => {});
+  }, hold);
+  return rule.id;
 }
 
 function postJson(urlStr, body, headers, timeout = 40000) {
@@ -1019,10 +1196,87 @@ async function pickOpen(workspaceId, text) {
   return { ok: true, sessionId, sent: !!(r.data && r.data.sent), preset: r.data && r.data.preset, cursorBefore };
 }
 
+// 等 DSH 回话期间，桌宠按「她现在在干什么」换脸。
+// 工具名 → 表情 / 进度条文案；匹配不上的走 default，别让脸一直空着。
+const ACTIVITY_FACES = [
+  { re: /^(read|glob|grep|list)/i, expr: '呆呆眼', label: '翻文件' },
+  { re: /^(write|edit|apply_patch|create)/i, expr: '画笔', label: '改代码' },
+  { re: /^(bash|pwsh|shell|exec|run)/i, expr: '流汗', label: '跑命令' },
+  { re: /(search|fetch|http)/i, expr: '星星眼', label: '查资料' },
+  { re: /^(subagent|task|workflow)/i, expr: '调皮', label: '叫帮手' },
+  { re: /^(todo|plan)/i, expr: '呆呆眼', label: '排计划' },
+];
+const ACTIVITY_DEFAULT = { expr: '呆呆眼', label: '干活' };
+
+function activityFace(name) {
+  const n = String(name || '');
+  if (!n) return ACTIVITY_DEFAULT;
+  for (const rule of ACTIVITY_FACES) if (rule.re.test(n)) return rule;
+  return ACTIVITY_DEFAULT;
+}
+
+// 每轮只让一个表情带 activity 标签，换脸前先收回上一张。
+let activityExpr = '';
+
+function setActivityExpr(name) {
+  if (name === activityExpr) return;
+  if (activityExpr) sendCmd('expression', { names: [activityExpr], on: false, tag: 'activity' }).catch(() => {});
+  activityExpr = name || '';
+  if (activityExpr) sendCmd('expression', { names: [activityExpr], on: true, tag: 'activity' }).catch(() => {});
+}
+
+function clearActivityExpr() {
+  if (!activityExpr) return;
+  sendCmd('expression', { names: [activityExpr], on: false, tag: 'activity' }).catch(() => {});
+  activityExpr = '';
+}
+
 // 等 DSH 把这一轮说完，把回复推进气泡。
 // 循环调用 /pet-link/reply：插件那边是「等到安静或超时」的语义，超时且没内容
 // 就说明还在干活，继续下一轮，同时靠进度条文案告诉用户没死机。
 let dshReplyToken = 0;
+
+// 干活期间每 1.5 秒问一次「现在在跑什么」，把工具名翻成表情和进度条文案。
+// 只读日志尾巴，不会让已经关掉的会话复活。
+async function watchActivity(sessionId, token) {
+  const handoff = readHandoff();
+  if (!handoff) return;
+  let seq = -1;
+  let lastLabel = '';
+  while (token === dshReplyToken) {
+    const r = await dshRequest(handoff, 'POST', '/pet-link/activity', { sessionId, afterSeq: seq }, 8000);
+    if (token !== dshReplyToken) return;
+    if (!r.ok) {
+      // 404/405 = 旧版插件没这个路由；安静退化成原来的样子，不报错吓人。
+      if (r.status === 404 || r.status === 405) return;
+      await new Promise((res) => setTimeout(res, 1500));
+      continue;
+    }
+    const data = r.data || {};
+    if (Number.isFinite(data.cursor)) seq = data.cursor;
+    const latest = data.latest;
+    if (latest) {
+      if (latest.type === 'tool/call') {
+        const face = activityFace(latest.name);
+        setActivityExpr(face.expr);
+        if (face.label !== lastLabel) {
+          lastLabel = face.label;
+          sendCmd('activity', { label: face.label }).catch(() => {});
+        }
+      } else if (latest.type === 'tool/result' && latest.isError) {
+        setActivityExpr('哭');
+        if (lastLabel !== '出错了') {
+          lastLabel = '出错了';
+          sendCmd('activity', { label: '出错了' }).catch(() => {});
+        }
+      } else if (latest.type === 'turn/end') {
+        clearActivityExpr();
+        return;
+      }
+    }
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+}
 
 async function watchDshReply(sessionId, afterSeq) {
   const token = ++dshReplyToken;
@@ -1034,12 +1288,15 @@ async function watchDshReply(sessionId, afterSeq) {
 
   // 先点亮进度条，再开始等
   sendCmd('progress', { on: true, label: 'DSH' }).catch(() => {});
+  // 同时在旁边盯着「现在在跑什么」，让脸跟着工具有变化
+  watchActivity(sessionId, token);
 
   while (token === dshReplyToken && Date.now() - started < HARD_LIMIT) {
     const r = await dshRequest(handoff, 'POST', '/pet-link/reply', { sessionId, timeoutMs: 20000, afterSeq: seq }, 30000);
     if (token !== dshReplyToken) return;
     if (!r.ok) {
       sendCmd('progress', { on: false }).catch(() => {});
+      clearActivityExpr();
       // 404/405 = 装的是旧版 dsh-pet-link（路由没注册，DSH 的 web server 对未注册路径
       // 一律回 405）。静默收工，别拿它当故障吓人。
       if (r.status === 404 || r.status === 405) return;
@@ -1053,18 +1310,22 @@ async function watchDshReply(sessionId, afterSeq) {
     const text = last && last.text ? String(last.text).trim() : '';
     if (text) {
       sendCmd('progress', { on: false }).catch(() => {});
+      clearActivityExpr();
       // 太长的回复不整段塞气泡，留前 220 字，剩下的让她念摘要
       const shown = text.length > 220 ? text.slice(0, 220).replace(/\s+$/, '') + '…' : text;
+      applyEmotion(shown);
       sendCmd('say', { text: shown, duration: Math.min(30000, 6000 + shown.length * 60) }).catch(() => {});
       return;
     }
     if (data.reason === 'input-required') {
       sendCmd('progress', { on: false }).catch(() => {});
+      clearActivityExpr();
       sendCmd('say', { text: '这边等你点一下确认……', duration: 0 }).catch(() => {});
       return;
     }
   }
   if (token === dshReplyToken) sendCmd('progress', { on: false }).catch(() => {});
+  clearActivityExpr();
 }
 
 // 往已有会话补一句；没有会话就先按配置的工作区开一个。
@@ -1390,7 +1651,8 @@ async function aiChat(text) {
   if (!reply) return { ok: false, error: '模型没有返回内容' };
   aiHistory.push({ role: 'user', content: value }, { role: 'assistant', content: reply });
   if (aiHistory.length > 20) aiHistory = aiHistory.slice(-20);
-  return { ok: true, reply, model: sec.model || 'deepseek-chat' };
+  const emotion = applyEmotion(reply);
+  return { ok: true, reply, model: sec.model || 'deepseek-chat', emotion };
 }
 
 ipcMain.handle('pet:ai-status', () => {
@@ -1425,8 +1687,7 @@ ipcMain.handle('pet:ai-say', async (e, text) => {
   return r;
 });
 
-ipcMain.handle('pet:ai-prompt', () => {
-  const custom = String(loadConfig().aiPrompt || '');
+ipcMain.handle('pet:ai-prompt', () => {  const custom = String(loadConfig().aiPrompt || '');
   return { custom, default: AI_SYSTEM, active: aiSystemPrompt() };
 });
 
@@ -1438,6 +1699,18 @@ ipcMain.handle('pet:ai-prompt-set', (e, raw) => {
   saveConfig({ aiPrompt: value });
   aiHistory = [];
   return { ok: true, custom: value, active: aiSystemPrompt() };
+});
+
+ipcMain.handle('pet:emotion-get', () => ({ on: loadConfig().emotionOn !== false }));
+
+ipcMain.handle('pet:emotion-set', (e, on) => {
+  const enabled = !!on;
+  saveConfig({ emotionOn: enabled });
+  if (!enabled) {
+    if (emotionTimer) clearTimeout(emotionTimer);
+    sendCmd('expression', { names: [], on: false, tag: 'emotion', clear: false }).catch(() => {});
+  }
+  return { ok: true, on: enabled };
 });
 
 setInterval(() => {
@@ -1777,18 +2050,18 @@ async function runCommand(cmd) {
       let x = cmd.x;
       let y = cmd.y;
       if (cmd.corner === 'bottom-right' || cmd.corner === 'right') {
-        const wa = workArea();
         const b = win.getBounds();
+        const wa = workArea(b);
         x = wa.x + wa.width - b.width - 24;
         y = wa.y + wa.height - b.height - 8;
       } else if (cmd.corner === 'bottom-left' || cmd.corner === 'left') {
-        const wa = workArea();
         const b = win.getBounds();
+        const wa = workArea(b);
         x = wa.x + 24;
         y = wa.y + wa.height - b.height - 8;
       } else if (cmd.corner === 'center') {
-        const wa = workArea();
         const b = win.getBounds();
+        const wa = workArea(b);
         x = wa.x + Math.round((wa.width - b.width) / 2);
         y = wa.y + wa.height - b.height - 8;
       }
@@ -1797,44 +2070,13 @@ async function runCommand(cmd) {
       return { x: Number(x), y: Number(y) };
     }
     case 'scale': {
-      if (moveTimer) {
-        clearInterval(moveTimer);
-        moveTimer = null;
-      }
-      const value = Math.max(0.5, Math.min(1.8, Number(cmd.value || cmd.scale || 1)));
-      const base = DEFAULT_SIZE;
-      const b = win.getBounds();
-      const w = Math.round(base.width * value);
-      const h = Math.round(base.height * value);
-      const right = b.x + b.width;
-      const bottom = b.y + b.height;
-      win.setBounds({ x: right - w, y: bottom - h, width: w, height: h });
-      saveConfig({ width: w, height: h, x: right - w, y: bottom - h });
-      keepAboveTaskbar();
-      await new Promise((r) => setTimeout(r, 150));
-      win.webContents.send('pet:resize', { width: w, height: h });
-      return { width: w, height: h, scale: value };
+      return await applyScale(Number(cmd.value || cmd.scale || 1));
     }
     case 'zoom': {
-      if (moveTimer) {
-        clearInterval(moveTimer);
-        moveTimer = null;
-      }
-      const base = DEFAULT_SIZE;
       const cur = win.getBounds();
-      const curVal = cur.width / base.width;
+      const curVal = cur.width / DEFAULT_SIZE.width;
       const step = Number(cmd.step || 0.05);
-      const value = Math.max(0.5, Math.min(1.8, Math.round((curVal + step) * 100) / 100));
-      const w = Math.round(base.width * value);
-      const h = Math.round(base.height * value);
-      const right = cur.x + cur.width;
-      const bottom = cur.y + cur.height;
-      win.setBounds({ x: right - w, y: bottom - h, width: w, height: h });
-      saveConfig({ width: w, height: h, x: right - w, y: bottom - h });
-      keepAboveTaskbar();
-      await new Promise((r) => setTimeout(r, 120));
-      win.webContents.send('pet:resize', { width: w, height: h });
-      return { width: w, height: h, scale: value, percent: Math.round(value * 100) };
+      return await applyScale(curVal + step, { anchor: cmd.anchor });
     }
     case 'show': {
       if (win) {
@@ -1869,6 +2111,13 @@ async function runCommand(cmd) {
     }
     case 'inspect': {
       return await sendCmd('inspect', {});
+    }
+    case 'emotion': {
+      if (cmd.text != null) {
+        const id = applyEmotion(String(cmd.text), { hold: cmd.hold });
+        return { emotion: id, on: loadConfig().emotionOn !== false };
+      }
+      return { on: loadConfig().emotionOn !== false, rules: EMOTION_RULES.map((r) => r.id) };
     }
     case 'ai':
     case 'chat': {
@@ -2123,7 +2372,7 @@ function createTray() {
       label: '回到右下角',
       click: () => {
         const b = win.getBounds();
-        const wa = workArea();
+        const wa = workArea(b);
         moveTo(wa.x + wa.width - b.width - 24, wa.y + wa.height - b.height - 8, true);
       },
     },

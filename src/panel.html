@@ -58,13 +58,15 @@
               </div>
               <div class="hint-inline" id="plHint">装上插件后，这里才能列工作区、开新会话。</div>
               <div class="opt-row">
-                <div class="opt-name">安装方式</div>
+                <div class="opt-text">
+                  <div class="opt-name">安装方式</div>
+                  <div class="opt-desc" id="plModeHint">复制：把插件拷进 DSH，稳定独立，卸载桌宠不影响。</div>
+                </div>
               </div>
               <div class="row">
                 <button id="plCopy" class="btn ghost on">复制安装</button>
                 <button id="plLink" class="btn ghost">链接安装</button>
               </div>
-              <div class="hint-inline" id="plModeHint">复制：把插件拷进 DSH，稳定独立，卸载桌宠不影响。</div>
               <div class="row">
                 <button id="plInstall" class="btn primary">一键安装</button>
                 <button id="plUninstall" class="btn ghost">一键卸载</button>
@@ -188,7 +190,7 @@
               <span class="bar"></span>桌宠大小
               <span id="scaleVal" class="value">100%</span>
             </div>
-            <input id="scale" type="range" min="70" max="140" step="5" value="100" />
+            <input id="scale" type="range" min="50" max="180" step="5" value="100" />
             <div class="row">
               <button id="smaller" class="btn ghost">小一点</button>
               <button id="bigger" class="btn ghost">大一点</button>
@@ -197,33 +199,19 @@
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span class="bar"></span>快捷键
-              <span id="hkState" class="value">启用</span>
-              <button id="hkOpen" class="mini-btn">设置快捷键</button>
-            </div>
-            <div class="hint-inline" id="hkHint">Ctrl+Alt+1 … 8 播放动作，Ctrl+Alt+Q/W/D/R 切换分页</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span class="bar"></span>托盘按键
-              <span id="trayState" class="value">开启</span>
-            </div>
-            <div class="row">
-              <button id="trayOn" class="btn ghost">打开托盘按键</button>
-              <button id="trayOff" class="btn ghost">关闭托盘按键</button>
-            </div>
-          </div>
-
-          <div class="card">
             <div class="card-title"><span class="bar"></span>显示与操作</div>
             <div class="opt-row">
-              <div class="opt-name">置顶</div>
+              <div class="opt-text">
+                <div class="opt-name">置顶</div>
+                <div class="opt-desc">关掉就是普通窗口，会被其他窗口盖住</div>
+              </div>
               <button id="layerSwitch" class="switch on" role="switch" aria-checked="true" title="置顶"><i class="knob"></i></button>
             </div>
             <div class="opt-row">
-              <div class="opt-name">鼠标穿透</div>
+              <div class="opt-text">
+                <div class="opt-name">鼠标穿透</div>
+                <div class="opt-desc">开启后点不到她，但滚轮和右键仍可用</div>
+              </div>
               <button id="ctSwitch" class="switch" role="switch" aria-checked="false" title="鼠标穿透"><i class="knob"></i></button>
             </div>
             <div class="opt-row">
@@ -237,34 +225,85 @@
           </div>
 
           <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>情绪反馈
+              <span id="emoState" class="value">开启</span>
+            </div>
+            <div class="opt-row">
+              <div class="opt-text">
+                <div class="opt-name">按回复内容换表情</div>
+                <div class="opt-desc">DSH 直连和 API 对话回复时，按内容切对应表情，几秒后自动收回</div>
+              </div>
+              <button id="emoSwitch" class="switch on" role="switch" aria-checked="true" title="情绪反馈"><i class="knob"></i></button>
+            </div>
+            <div class="hint-inline" id="emoHint">开心 / 难过 / 生气 / 害羞 / 疑惑 等 13 种，纯本地关键词判断</div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>托盘按键
+              <span id="trayState" class="value">开启</span>
+            </div>
+            <div class="opt-row">
+              <div class="opt-text">
+                <div class="opt-name">纸上的三个键</div>
+                <div class="opt-desc">返回 / 编辑 / 擦除，关闭后点它们不再触发</div>
+              </div>
+              <button id="traySwitch" class="switch on" role="switch" aria-checked="true" title="托盘按键"><i class="knob"></i></button>
+            </div>
+          </div>
+
+          <div class="card">
             <div class="card-title"><span class="bar"></span>作息</div>
             <div class="opt-row">
-              <div class="opt-name">按时间切换状态</div>
+              <div class="opt-text">
+                <div class="opt-name">按时间切换状态</div>
+                <div class="opt-desc">早中晚九套表情和台词，只在时段边界换一次</div>
+              </div>
               <button id="schSwitch" class="switch on" role="switch" aria-checked="true" title="作息"><i class="knob"></i></button>
             </div>
             <div class="opt-row">
-              <div class="opt-name">整点报时</div>
+              <div class="opt-text">
+                <div class="opt-name">整点报时</div>
+                <div class="opt-desc">每逢整点冒一句「X 点了」</div>
+              </div>
               <button id="chimeSwitch" class="switch" role="switch" aria-checked="false" title="整点报时"><i class="knob"></i></button>
             </div>
             <div class="opt-row">
-              <div class="opt-name">久坐提醒</div>
+              <div class="opt-text">
+                <div class="opt-name">久坐提醒</div>
+                <div class="opt-desc">连续 45 分钟没动就提醒你起来活动</div>
+              </div>
               <button id="sitSwitch" class="switch on" role="switch" aria-checked="true" title="久坐提醒"><i class="knob"></i></button>
             </div>
             <div class="opt-row">
-              <div class="opt-name">随机小动作</div>
+              <div class="opt-text">
+                <div class="opt-name">随机小动作</div>
+                <div class="opt-desc">每 6 分钟随机换个表情亮一下</div>
+              </div>
               <button id="idleSwitch" class="switch on" role="switch" aria-checked="true" title="随机小动作"><i class="knob"></i></button>
             </div>
             <div class="hint-inline" id="schHint">她会在早上犯困、午后打盹、深夜催你睡觉</div>
           </div>
 
+
           <div class="card">
-                      <div class="card">
+            <div class="card-title">
+              <span class="bar"></span>快捷键
+              <span id="hkState" class="value">启用</span>
+              <button id="hkOpen" class="mini-btn">设置快捷键</button>
+            </div>
+            <div class="hint-inline" id="hkHint">Ctrl+Alt+1 … 8 播放动作，Ctrl+Alt+Q/W/D/R 切换分页</div>
+          </div>
+
+          <div class="card">
             <div class="card-title"><span class="bar"></span>窗口</div>
             <div class="opt-row">
-              <div class="opt-name">开机自启</div>
+              <div class="opt-text">
+                <div class="opt-name">开机自启</div>
+                <div class="opt-desc" id="autoHint">开机后不会自动启动</div>
+              </div>
               <button id="autoSwitch" class="switch" role="switch" aria-checked="false" title="开机自启"><i class="knob"></i></button>
             </div>
-            <div class="hint-inline" id="autoHint">开机后不会自动启动</div>
             <div class="actions">
               <button id="hide" class="btn">隐藏桌宠</button>
               <button id="quit" class="btn danger">退出桌宠</button>
@@ -272,7 +311,6 @@
             <div class="hint-inline">滚轮缩放 · 右键快捷菜单 · 双击拍照</div>
           </div>
         </div>
-
       </div>
 
       <div class="hint" id="hint">拖动标题栏可移动面板 · 快捷键 Ctrl + Alt + O</div>

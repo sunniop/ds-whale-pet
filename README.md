@@ -25,7 +25,7 @@ Windows x64，免安装，解压即用。
 - **44 个表情**、**8 组动作**（`idle`、`paopao`、`selfie`、`ketchup`、`spray`、`open`、`aidale`、`selfie_quick`）。
 - **控制面板**：调模型缩放、透明度、置顶、开机自启，手动触发表情与动作。
 - **输入面板**：直接对桌宠说话，回复走 DeepSeek API。
-- **会话联动**：内置两个 DSH 插件（`dsh-pet-link` 2.1.1、`dsh-session-memory` 0.1.0），
+- **会话联动**：内置两个 DSH 插件（`dsh-pet-link` 2.1.2、`dsh-session-memory` 0.1.0），
   把 DSH 会话的思考/工具调用/完成状态推给桌宠，桌宠据此换表情与气泡。
 - **单实例**：重复启动会激活已有窗口，不会开出第二只。
 

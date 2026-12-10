@@ -13,6 +13,7 @@
     bubbleProgress: document.getElementById('bubble-progress'),
     bubbleProgressText: document.getElementById('bubble-progress-text'),
     status: document.getElementById('status'),
+    zoomHud: document.getElementById('zoom-hud'),
     trayKeys: document.getElementById('tray-keys'),
   };
 
@@ -166,12 +167,13 @@
   function startProgress(label) {
     S.progress.on = true;
     S.progress.idx = 0;
+    S.progress.label = String(label || '');
     clearInterval(S.progress.timer);
     if (els.bubbleProgress) els.bubbleProgress.classList.remove('hidden');
     if (els.bubbleText) els.bubbleText.textContent = '';
     const paint = () => {
       if (!els.bubbleProgressText) return;
-      const base = label ? label + ' · ' : '';
+      const base = S.progress.label ? S.progress.label + ' · ' : '';
       els.bubbleProgressText.textContent = base + PROGRESS_LINES[S.progress.idx % PROGRESS_LINES.length];
       S.progress.idx += 1;
     };
@@ -306,12 +308,14 @@
     if (on) {
       if (existing) {
         existing.target = 1;
-        if (tag) existing.tag = tag;
+        // 已被别的来源点亮的表情不改归属：否则情绪收回时会把作息的表情一起关掉
       } else {
         const params = await loadExprParams(def);
         S.active.set(def.name, { def, params, weight: 0, target: 1, tag, fadeIn: def.fadeIn || 0.25, fadeOut: def.fadeOut || 0.25 });
       }
     } else if (existing) {
+      // 带 tag 的关闭只管自己点亮的那一份，别把别的来源的表情关掉
+      if (tag && existing.tag !== tag) return { ok: true, name: def.name, on: false, skipped: tag, active: activeNames() };
       existing.target = 0;
     }
     return { ok: true, name: def.name, on: !!on, active: activeNames() };
@@ -561,13 +565,31 @@
     canvas.addEventListener('pointercancel', endPointer);
 
     let wheelAt = 0;
+    let hudTimer = null;
+
+    // 缩放后在画面中间浮一下百分比，不然滚了半天不知道缩到多少
+    function showZoomHud(percent) {
+      if (!els.zoomHud) return;
+      els.zoomHud.textContent = percent + '%';
+      els.zoomHud.classList.remove('hidden');
+      els.zoomHud.classList.add('show');
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        els.zoomHud.classList.remove('show');
+        setTimeout(() => els.zoomHud && els.zoomHud.classList.add('hidden'), 180);
+      }, 1200);
+    }
+
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (S.clickThrough) return;
       const now = performance.now();
       if (now - wheelAt < 220) return; // 一次滚轮会连发多帧，节流
       wheelAt = now;
-      window.pet.runCommand({ action: 'zoom', step: e.deltaY > 0 ? -0.05 : 0.05 });
+      window.pet.runCommand({ action: 'zoom', step: e.deltaY > 0 ? -0.05 : 0.05 }).then((r) => {
+        const res = r && r.result;
+        if (res && typeof res.percent === 'number') showZoomHud(res.percent);
+      }).catch(() => {});
     }, { passive: false });
 
     canvas.addEventListener('contextmenu', (e) => {
@@ -654,11 +676,26 @@
         startProgress(String(msg.label || ''));
         return { progress: true, label: msg.label || '' };
       }
+      case 'activity': {
+        // 进度条文案换成「她现在在做什么」，不重启轮播，免得句子被截断
+        if (!S.progress.on) return { activity: false };
+        S.progress.label = String(msg.label || '');
+        if (els.bubbleProgressText) {
+          const base = S.progress.label ? S.progress.label + ' · ' : '';
+          els.bubbleProgressText.textContent = base + PROGRESS_LINES[S.progress.idx % PROGRESS_LINES.length];
+        }
+        return { activity: true, label: S.progress.label };
+      }
       case 'expression': {
         if (msg.clear) {
           clearExpressions();
           setTimeout(() => S.active.clear(), 400);
           return { active: [] };
+        }
+        // 只带 tag、不带名字、且是关闭：按 tag 批量收回（情绪反馈用）
+        if (msg.tag && msg.on === false && !(msg.names && msg.names.length)) {
+          clearExpressions(msg.tag);
+          return { active: activeNames(), cleared: msg.tag };
         }
         const names = msg.names && msg.names.length ? msg.names : [];
         if (!names.length) return { active: activeNames(), available: S.manifest.expressions.map((e) => e.name) };
