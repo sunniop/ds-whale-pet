@@ -1960,8 +1960,19 @@ ipcMain.handle('pet:update-apply', async () => {
   if (!updater) return { ok: false, error: 'updater not ready' };
   const prep = updater.pending();
   if (!prep) return { ok: false, error: '还没有准备好的更新包' };
-  updater.launchApply(prep);
-  setTimeout(() => app.quit(), 600);
+  if (prep.mode === 'full') {
+    // exe 被自己占用，只能交给 explorer 起的 bat 在退出后覆盖
+    updater.relaunchViaBat(prep);
+    setTimeout(() => app.quit(), 400);
+    return { ok: true, restarting: true };
+  }
+  try {
+    updater.applyNow(prep);
+  } catch (e) {
+    return { ok: false, error: String(e.message || e) };
+  }
+  updater.relaunchAfterQuit();
+  setTimeout(() => app.quit(), 400);
   return { ok: true, restarting: true };
 });
 
@@ -2011,7 +2022,21 @@ async function runCommand(cmd) {
     case 'update-prepare': {
       if (!updater) throw new Error('updater not ready');
       const r = await updater.prepare();
-      return { ok: true, mode: r.mode, version: r.version };
+      return { ok: true, mode: r.mode, version: r.version, ready: true };
+    }
+    case 'update-apply': {
+      if (!updater) throw new Error('updater not ready');
+      const prep = updater.pending();
+      if (!prep) throw new Error('还没有准备好的更新包');
+      if (prep.mode === 'full') {
+        updater.relaunchViaBat(prep);
+        setTimeout(() => app.quit(), 400);
+        return { ok: true, restarting: true };
+      }
+      updater.applyNow(prep);
+      updater.relaunchAfterQuit();
+      setTimeout(() => app.quit(), 400);
+      return { ok: true, restarting: true };
     }
     case 'schedule': {
       if (!schedule) throw new Error('schedule not ready');

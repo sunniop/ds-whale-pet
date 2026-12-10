@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const REPO = 'sunniop/ds-whale-pet';
 // PET_UPDATE_BASE 只给本地测试用（指向一个本地 http 目录即可），发布版不设就走 GitHub。
@@ -203,7 +203,7 @@ function createUpdater(ctx) {
   function setState(patch) {
     state = { ...state, ...patch };
     try {
-      if (onState) onState({ ...state });
+      if (onState) onState({ ...state, current: version, packaged: !!isPackaged });
     } catch {}
   }
 
@@ -331,54 +331,58 @@ function createUpdater(ctx) {
     return prepared;
   }
 
-  // 写一个「等本进程退出 → 覆盖 → 重启」的 PowerShell 脚本，然后调用方负责退出
-  function buildApplyScript(prepared) {
+  // 直接就地覆盖，不需要外部脚本等本进程退出。
+  // 实测 Electron 不会独占锁 resources\app 里的文件（只有 exe/dll 被锁），
+  // 所以运行中 robocopy /MIR 能成功；覆盖完成后由调用方重启进程。
+  // 注意：不能用 detached:true 拉起 powershell —— 这台机器上 detached 进程会立刻
+  // 消失且脚本一次都不执行（见 20261210-桌宠更新模块/probe-spawn*.js）。
+  function applyNow(prepared) {
+    const src = prepared.stageRoot;
     const dst = prepared.mode === 'app' ? path.join(appDir, 'resources', 'app') : appDir;
-    const script = path.join(UPDATE_DIR, 'apply.ps1');
-    const lines = [
-      'param([int]$TargetPid, [string]$Src, [string]$Dst, [string]$Exe)',
-      "$ErrorActionPreference = 'SilentlyContinue'",
-      'for ($i = 0; $i -lt 240; $i++) {',
-      '  $p = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue',
-      '  if (-not $p) { break }',
-      '  Start-Sleep -Milliseconds 500',
-      '}',
-      'Start-Sleep -Milliseconds 600',
-      'robocopy $Src $Dst /MIR /NFL /NDL /NJH /NJS /R:3 /W:1 | Out-Null',
-      'if ($LASTEXITCODE -lt 8) {',
-      '  Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe)',
-      '}',
-      'Start-Sleep -Seconds 2',
-      'Remove-Item $Src -Recurse -Force -ErrorAction SilentlyContinue',
-    ];
-    // 带 BOM 写，路径里的中文才不会被 powershell 读成乱码
-    fs.writeFileSync(script, '\ufeff' + lines.join('\r\n') + '\r\n', 'utf8');
-    return { script, dst };
+    note('apply start ' + src + ' -> ' + dst);
+
+    const r = spawnSync('robocopy', [src, dst, '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/R:2', '/W:1'], {
+      windowsHide: true,
+      encoding: 'utf8',
+    });
+    if (r.error) {
+      note('apply failed: ' + r.error.message);
+      throw new Error('覆盖失败：' + r.error.message);
+    }
+    // robocopy: 0-7 都是成功（1=有复制，2=有删除，3=两者都有）
+    if (r.status >= 8) {
+      note('apply failed: robocopy exit ' + r.status);
+      throw new Error('覆盖失败（robocopy ' + r.status + '）');
+    }
+    note('apply done, robocopy exit ' + r.status);
+    rmrf(src);
+    return { dst };
   }
 
-  function launchApply(prepared) {
-    const { script, dst } = buildApplyScript(prepared);
-    const args = [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-WindowStyle',
-      'Hidden',
-      '-File',
-      script,
-      '-TargetPid',
-      String(process.pid),
-      '-Src',
-      prepared.stageRoot,
-      '-Dst',
-      dst,
-      '-Exe',
-      exePath,
+  // 重启：Electron 自带的 app.relaunch() 在退出后重新拉起自己，不需要外部脚本。
+  // 全量更新会替换 exe，那种情况交给调用方走 explorer 启动的 bat（见 relaunchViaBat）。
+  function relaunchAfterQuit() {
+    const { app } = require('electron');
+    app.relaunch();
+    note('app.relaunch queued');
+  }
+
+  // 全量更新：exe 被自己占用无法覆盖，写一个 bat 由 explorer 拉起（explorer 起的进程
+  // 不属于本进程的子进程，能撑过本进程退出）。
+  function relaunchViaBat(prepared) {
+    const bat = path.join(UPDATE_DIR, 'apply.bat');
+    const lines = [
+      '@echo off',
+      'chcp 65001 >nul',
+      'timeout /t 2 /nobreak >nul',
+      'robocopy "' + prepared.stageRoot + '" "' + appDir + '" /MIR /NFL /NDL /NJH /NJS /R:2 /W:1 >nul',
+      'start "" "' + exePath + '"',
+      'rmdir /s /q "' + prepared.stageRoot + '" 2>nul',
+      'del "%~f0" 2>nul',
     ];
-    const p = spawn('powershell.exe', args, { detached: true, stdio: 'ignore', windowsHide: true });
-    p.unref();
-    note('apply script launched -> ' + dst);
-    return true;
+    fs.writeFileSync(bat, lines.join('\r\n') + '\r\n', 'utf8');
+    spawn('explorer.exe', [bat], { stdio: 'ignore', windowsHide: true });
+    note('full-update bat launched');
   }
 
   function startAuto(intervalMs = 6 * 3600 * 1000) {
@@ -399,7 +403,7 @@ function createUpdater(ctx) {
     return { ...state, current: version, appDir, updateDir: UPDATE_DIR, packaged: !!isPackaged };
   }
 
-  return { check, prepare, pending, launchApply, startAuto, stopAuto, status, cmpVersion };
+  return { check, prepare, pending, applyNow, relaunchAfterQuit, relaunchViaBat, startAuto, stopAuto, status, cmpVersion };
 }
 
 module.exports = { createUpdater, cmpVersion, MANIFEST_URL, ASSET_BASE, REPO };

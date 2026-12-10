@@ -1365,7 +1365,7 @@
   function renderUpdate(s) {
     if (!s) return;
     updState.textContent = 'v' + (s.current || '');
-    if (!s.packaged) {
+    if (s.packaged === false) {
       updText('开发模式，不检查更新');
       updCheck.disabled = true;
       return;

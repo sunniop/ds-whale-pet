@@ -1,0 +1,424 @@
+{
+  "model": "pet.model3.json",
+  "expressions": [
+    {
+      "id": "e01",
+      "name": "love",
+      "file": "exp/e01.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e02",
+      "name": "兔兔贴纸",
+      "file": "exp/e02.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e03",
+      "name": "单边马尾",
+      "file": "exp/e03.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e04",
+      "name": "双手比耶",
+      "file": "exp/e04.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e05",
+      "name": "吐舌",
+      "file": "exp/e05.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 4
+    },
+    {
+      "id": "e06",
+      "name": "吐魂",
+      "file": "exp/e06.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e07",
+      "name": "呆呆眼",
+      "file": "exp/e07.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e08",
+      "name": "哭",
+      "file": "exp/e08.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 11
+    },
+    {
+      "id": "e09",
+      "name": "喵喵手~喵~动画",
+      "file": "exp/e09.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 3
+    },
+    {
+      "id": "e10",
+      "name": "圆眼镜",
+      "file": "exp/e10.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e11",
+      "name": "墨镜",
+      "file": "exp/e11.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 3
+    },
+    {
+      "id": "e12",
+      "name": "头箍",
+      "file": "exp/e12.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e13",
+      "name": "巴菲",
+      "file": "exp/e13.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e14",
+      "name": "开心兴奋",
+      "file": "exp/e14.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 12
+    },
+    {
+      "id": "e15",
+      "name": "心跳",
+      "file": "exp/e15.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e16",
+      "name": "悲伤",
+      "file": "exp/e16.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 6
+    },
+    {
+      "id": "e17",
+      "name": "情绪花花",
+      "file": "exp/e17.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e18",
+      "name": "感叹号",
+      "file": "exp/e18.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e19",
+      "name": "手机换色",
+      "file": "exp/e19.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e20",
+      "name": "挤",
+      "file": "exp/e20.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e21",
+      "name": "撤回",
+      "file": "exp/e21.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e22",
+      "name": "方眼镜",
+      "file": "exp/e22.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e23",
+      "name": "星星眼",
+      "file": "exp/e23.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e24",
+      "name": "晕晕",
+      "file": "exp/e24.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 7
+    },
+    {
+      "id": "e25",
+      "name": "椭圆眼镜",
+      "file": "exp/e25.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e26",
+      "name": "橡皮",
+      "file": "exp/e26.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e27",
+      "name": "流汗",
+      "file": "exp/e27.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e28",
+      "name": "深色桌布",
+      "file": "exp/e28.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e29",
+      "name": "点菜按下",
+      "file": "exp/e29.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e30",
+      "name": "爱心眼",
+      "file": "exp/e30.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 11
+    },
+    {
+      "id": "e31",
+      "name": "猫猫贴纸",
+      "file": "exp/e31.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e32",
+      "name": "生气",
+      "file": "exp/e32.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 10
+    },
+    {
+      "id": "e33",
+      "name": "画笔",
+      "file": "exp/e33.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e34",
+      "name": "脸红",
+      "file": "exp/e34.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e35",
+      "name": "蛋包饭",
+      "file": "exp/e35.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 2
+    },
+    {
+      "id": "e36",
+      "name": "蝴蝶结贴纸",
+      "file": "exp/e36.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e37",
+      "name": "调皮",
+      "file": "exp/e37.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 3
+    },
+    {
+      "id": "e38",
+      "name": "闭眼口水",
+      "file": "exp/e38.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e39",
+      "name": "问号",
+      "file": "exp/e39.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e40",
+      "name": "阴暗",
+      "file": "exp/e40.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e41",
+      "name": "魔爪",
+      "file": "exp/e41.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e42",
+      "name": "魔爪换色",
+      "file": "exp/e42.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e43",
+      "name": "鲸鱼",
+      "file": "exp/e43.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    },
+    {
+      "id": "e44",
+      "name": "鲸鱼放桌上",
+      "file": "exp/e44.json",
+      "fadeIn": 0.3,
+      "fadeOut": 0.3,
+      "paramCount": 1
+    }
+  ],
+  "motions": [
+    {
+      "id": "idle",
+      "name": "待机",
+      "file": "motion/idle.json",
+      "loop": true,
+      "duration": 4
+    },
+    {
+      "id": "aidale",
+      "name": "待机2",
+      "file": "motion/aidale.json",
+      "loop": true,
+      "duration": 4.767
+    },
+    {
+      "id": "paopao",
+      "name": "吹泡泡糖",
+      "file": "motion/paopao.json",
+      "loop": false,
+      "duration": 5
+    },
+    {
+      "id": "spray",
+      "name": "喷水",
+      "file": "motion/spray.json",
+      "loop": false,
+      "duration": 0.467
+    },
+    {
+      "id": "open",
+      "name": "开盖",
+      "file": "motion/open.json",
+      "loop": false,
+      "duration": 1
+    },
+    {
+      "id": "ketchup",
+      "name": "挤番茄酱",
+      "file": "motion/ketchup.json",
+      "loop": false,
+      "duration": 5
+    },
+    {
+      "id": "selfie",
+      "name": "自拍",
+      "file": "motion/selfie.json",
+      "loop": false,
+      "duration": 3.3
+    },
+    {
+      "id": "selfie_quick",
+      "name": "快速自拍",
+      "file": "motion/selfie_quick.json",
+      "loop": false,
+      "duration": 1.267
+    }
+  ],
+  "params": {
+    "angleX": "ParamAngleX",
+    "angleY": "ParamAngleY",
+    "angleZ": "ParamAngleZ",
+    "bodyX": "ParamBodyAngleX",
+    "eyeX": "ParamEyeBallX",
+    "eyeY": "ParamEyeBallY",
+    "breath": "ParamBreath"
+  }
+}
