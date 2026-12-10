@@ -1220,6 +1220,21 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 /* ------------------------------------------------------------------ 更新 -- */
+.upd-notes {
+  margin: 6px 0 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 226, 238, 0.55);
+  border-left: 2px solid var(--pink);
+  font-size: 12px;
+  line-height: 1.55;
+  color: #7a6a72;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
 .upd-bar {
   height: 5px;
   border-radius: 999px;

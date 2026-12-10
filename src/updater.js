@@ -43,6 +43,21 @@ function cmpVersion(a, b) {
   return 0;
 }
 
+// Node 的网络错误对用户没有意义（AggregateError / ECONNRESET / ENOTFOUND），
+// 统一翻成一句能看懂的话；非网络错误原样返回。
+const NET_CODES = ['ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNREFUSED', 'EAI_AGAIN', 'EPIPE', 'ESOCKETTIMEDOUT'];
+function friendlyError(e) {
+  const msg = String((e && e.message) || e || '');
+  const code = (e && e.code) || (msg.match(/^(E[A-Z_]+)$/) || [])[1] || '';
+  const hitCode = NET_CODES.indexOf(code) >= 0 || NET_CODES.some((c) => msg.indexOf(c) >= 0);
+  if (msg === 'AggregateError' || msg === 'network' || hitCode) {
+    return '网络连接失败，请检查网络后重试';
+  }
+  if (/timed? ?out/i.test(msg)) return '连接超时，请重试';
+  if (/too many redirects/i.test(msg)) return '下载地址异常，请稍后重试';
+  return msg;
+}
+
 function sha256File(file) {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash('sha256');
@@ -260,9 +275,10 @@ function createUpdater(ctx) {
       note('manifest ' + m.version + ' (local ' + version + ') -> ' + (newer ? 'available' : 'latest'));
       return { ok: true, newer, version: m.version, notes: m.notes || '', silent: !!opts.silent };
     } catch (e) {
-      setState({ phase: PHASE.error, error: String(e.message || e) });
+      const msg = friendlyError(e);
+      setState({ phase: PHASE.error, error: msg });
       note('check failed: ' + (e.message || e));
-      return { ok: false, error: String(e.message || e) };
+      return { ok: false, error: msg };
     } finally {
       inflight = false;
     }
@@ -406,4 +422,4 @@ function createUpdater(ctx) {
   return { check, prepare, pending, applyNow, relaunchAfterQuit, relaunchViaBat, startAuto, stopAuto, status, cmpVersion };
 }
 
-module.exports = { createUpdater, cmpVersion, MANIFEST_URL, ASSET_BASE, REPO };
+module.exports = { createUpdater, cmpVersion, friendlyError, MANIFEST_URL, ASSET_BASE, REPO };

@@ -8,7 +8,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { createSchedule } = require('./schedule');
-const { createUpdater } = require('./updater');
+const { createUpdater, friendlyError } = require('./updater');
 
 const APP_DIR = path.join(__dirname, '..');
 // 运行时数据（窗口位置、端口令牌、API Key、调试日志）一律不写进程序目录，
@@ -1953,7 +1953,7 @@ ipcMain.handle('pet:update-prepare', async () => {
     const r = await updater.prepare();
     return { ok: true, mode: r.mode, version: r.version };
   } catch (e) {
-    return { ok: false, error: String(e.message || e) };
+    return { ok: false, error: friendlyError(e) };
   }
 });
 ipcMain.handle('pet:update-apply', async () => {
@@ -1969,7 +1969,7 @@ ipcMain.handle('pet:update-apply', async () => {
   try {
     updater.applyNow(prep);
   } catch (e) {
-    return { ok: false, error: String(e.message || e) };
+    return { ok: false, error: friendlyError(e) };
   }
   updater.relaunchAfterQuit();
   setTimeout(() => app.quit(), 400);

@@ -1354,6 +1354,7 @@
   const updState = document.getElementById('updState');
   const updBar = document.getElementById('updBar');
   const updFill = document.getElementById('updBarFill');
+  const updNotes = document.getElementById('updNotes');
   const updCheck = document.getElementById('updCheck');
   const updApply = document.getElementById('updApply');
 
@@ -1362,11 +1363,24 @@
     updHint.className = 'hint-inline' + (kind ? ' ' + kind : '');
   }
 
+  // 更新说明单独一块显示，正文可以多行
+  function updShowNotes(text) {
+    const t = String(text || '').trim();
+    if (!t) {
+      updNotes.classList.add('hidden');
+      updNotes.textContent = '';
+      return;
+    }
+    updNotes.textContent = t;
+    updNotes.classList.remove('hidden');
+  }
+
   function renderUpdate(s) {
     if (!s) return;
     updState.textContent = 'v' + (s.current || '');
     if (s.packaged === false) {
       updText('开发模式，不检查更新');
+      updShowNotes('');
       updCheck.disabled = true;
       return;
     }
@@ -1384,6 +1398,7 @@
     updCheck.disabled = false;
     if (s.phase === 'checking') {
       updText('正在检查…');
+      updShowNotes('');
       return;
     }
     if (s.phase === 'verifying') {
@@ -1393,17 +1408,20 @@
     }
     if (s.phase === 'latest') {
       updText('已是最新版本', 'ok');
+      updShowNotes('');
       updApply.classList.add('hidden');
       return;
     }
     if (s.phase === 'available') {
-      updText('发现新版本 v' + s.latest + (s.notes ? ' · ' + s.notes : ''), 'ok');
+      updText('发现新版本 v' + s.latest, 'ok');
+      updShowNotes(s.notes);
       updApply.classList.remove('hidden');
       updApply.textContent = '更新到 v' + s.latest;
       return;
     }
     if (s.phase === 'ready') {
       updText('更新包已就绪，重启后生效', 'ok');
+      updShowNotes(s.notes);
       updApply.classList.remove('hidden');
       updApply.textContent = '立即重启更新';
       return;
