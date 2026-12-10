@@ -12,8 +12,10 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const http = require('http');
+const tls = require('tls');
 const crypto = require('crypto');
-const { spawn, spawnSync } = require('child_process');
+const { spawn, spawnSync, execSync } = require('child_process');
 
 const REPO = 'sunniop/ds-whale-pet';
 // PET_UPDATE_BASE 只给本地测试用（指向一个本地 http 目录即可），发布版不设就走 GitHub。
@@ -68,6 +70,112 @@ function sha256File(file) {
   });
 }
 
+// Node 的 https 不读系统代理，Electron 主进程也不走 Chromium 的代理设置，
+// 所以开了 VPN/代理的机器上会直接 ETIMEDOUT。这里自己探测并走 CONNECT 隧道。
+let _proxyCache = null;
+let _proxyCacheAt = 0;
+
+function parseProxy(str) {
+  if (!str) return null;
+  let s = String(str).trim();
+  if (!s) return null;
+  // "http=host:port;https=host:port" 这种形式，优先 https 段
+  if (s.indexOf('=') >= 0) {
+    const m = {};
+    for (const p of s.split(';')) {
+      const t = p.trim();
+      const i = t.indexOf('=');
+      if (i > 0) m[t.slice(0, i).toLowerCase()] = t.slice(i + 1);
+    }
+    s = m.https || m.http || m.socks || '';
+    if (!s) return null;
+  }
+  s = s.replace(/^[a-z0-9]+:\/\//i, '');
+  const i = s.lastIndexOf(':');
+  if (i <= 0) return null;
+  const host = s.slice(0, i).replace(/^\[|\]$/g, '');
+  const port = parseInt(s.slice(i + 1), 10);
+  if (!host || !port) return null;
+  return { host, port };
+}
+
+function readSystemProxy() {
+  if (process.platform !== 'win32') return null;
+  const KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
+  try {
+    const on = execSync('reg query "' + KEY + '" /v ProxyEnable', {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 4000,
+    });
+    if (!/0x1\s*$/m.test(on.trim())) return null;
+    const sv = execSync('reg query "' + KEY + '" /v ProxyServer', {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 4000,
+    });
+    const m = sv.match(/ProxyServer\s+REG_SZ\s+(.+)/);
+    return m ? parseProxy(m[1]) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getProxy() {
+  const now = Date.now();
+  if (_proxyCache !== null && now - _proxyCacheAt < 60000) return _proxyCache;
+  const env =
+    process.env.HTTPS_PROXY ||
+    process.env.https_proxy ||
+    process.env.ALL_PROXY ||
+    process.env.all_proxy ||
+    process.env.HTTP_PROXY ||
+    process.env.http_proxy;
+  _proxyCache = parseProxy(env) || readSystemProxy();
+  _proxyCacheAt = now;
+  return _proxyCache;
+}
+
+// 本地/内网地址永远直连（PET_UPDATE_BASE 指向本地测试服务时不能被代理吃掉）
+function isLocalHost(host) {
+  const h = String(host || '').replace(/^\[|\]$/g, '');
+  if (/^(localhost|::1|0\.0\.0\.0)$/i.test(h)) return true;
+  if (/^127\./.test(h)) return true;
+  if (/^10\./.test(h)) return true;
+  if (/^192\.168\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  return false;
+}
+
+// 通过 HTTP 代理建 CONNECT 隧道，再在隧道上跑 TLS
+function tunnelRequest(u, proxy, opts, onRes, onErr) {
+  const target = u.hostname + ':' + (u.port || 443);
+  const req = http.request({
+    host: proxy.host,
+    port: proxy.port,
+    method: 'CONNECT',
+    path: target,
+    headers: { Host: target, 'User-Agent': 'dsh-pet-updater' },
+    timeout: 15000,
+  });
+  req.on('connect', (res, socket) => {
+    if ((res.statusCode || 0) !== 200) {
+      socket.destroy();
+      return onErr(new Error('proxy CONNECT ' + res.statusCode));
+    }
+    const tun = tls.connect({ socket, servername: u.hostname }, () => {
+      const r = https.request(Object.assign({}, opts, { createConnection: () => tun }), onRes);
+      r.on('timeout', () => r.destroy(new Error('timeout')));
+      r.on('error', onErr);
+      r.end();
+    });
+    tun.on('error', onErr);
+  });
+  req.on('timeout', () => req.destroy(new Error('proxy timeout')));
+  req.on('error', onErr);
+  req.end();
+}
+
 // 手动跟随 302：release 资产会跳到 release-assets.githubusercontent.com 的签名地址
 function openUrl(urlStr, ua, redirects = 6) {
   return new Promise((resolve, reject) => {
@@ -77,35 +185,40 @@ function openUrl(urlStr, ua, redirects = 6) {
     } catch (e) {
       return reject(new Error('bad url'));
     }
-    const mod = u.protocol === 'http:' ? require('http') : https;
-    const req = mod.get(
-      {
-        hostname: u.hostname,
-        port: u.port || (u.protocol === 'http:' ? 80 : 443),
-        path: u.pathname + u.search,
-        headers: { 'User-Agent': ua, Accept: '*/*' },
-        timeout: 30000,
-      },
-      (res) => {
-        const code = res.statusCode || 0;
-        if (code >= 300 && code < 400 && res.headers.location) {
-          res.resume();
-          if (redirects <= 0) return reject(new Error('too many redirects'));
-          let next;
-          try {
-            next = new URL(res.headers.location, urlStr).toString();
-          } catch (e) {
-            return reject(new Error('bad redirect'));
-          }
-          return resolve(openUrl(next, ua, redirects - 1));
+    const isHttps = u.protocol !== 'http:';
+    const opts = {
+      hostname: u.hostname,
+      port: u.port || (isHttps ? 443 : 80),
+      path: u.pathname + u.search,
+      headers: { 'User-Agent': ua, Accept: '*/*' },
+      timeout: 30000,
+    };
+
+    const onRes = (res) => {
+      const code = res.statusCode || 0;
+      if (code >= 300 && code < 400 && res.headers.location) {
+        res.resume();
+        if (redirects <= 0) return reject(new Error('too many redirects'));
+        let next;
+        try {
+          next = new URL(res.headers.location, urlStr).toString();
+        } catch (e) {
+          return reject(new Error('bad redirect'));
         }
-        if (code !== 200) {
-          res.resume();
-          return reject(new Error('HTTP ' + code));
-        }
-        resolve(res);
+        return resolve(openUrl(next, ua, redirects - 1));
       }
-    );
+      if (code !== 200) {
+        res.resume();
+        return reject(new Error('HTTP ' + code));
+      }
+      resolve(res);
+    };
+
+    const proxy = isLocalHost(u.hostname) ? null : getProxy();
+    if (proxy && isHttps) return tunnelRequest(u, proxy, opts, onRes, reject);
+
+    const mod = isHttps ? https : http;
+    const req = mod.get(opts, onRes);
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
   });

@@ -1,6 +1,6 @@
 {
     "name": "ds-whale-pet",
-    "version": "1.4.16",
+    "version": "1.4.17",
     "private": true,
     "description": "DS Whale Pet - Live2D desktop pet controllable via local HTTP API",
     "main": "src/main.js",
