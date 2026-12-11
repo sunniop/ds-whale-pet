@@ -59,6 +59,7 @@
     hkTabs: document.getElementById('hkTabs'),
     layerSwitch: document.getElementById('layerSwitch'),
     ctSwitch: document.getElementById('ctSwitch'),
+    peekSwitch: document.getElementById('peekSwitch'),
     opacity: document.getElementById('opacity'),
     opacityVal: document.getElementById('opacityVal'),
     opacityReset: document.getElementById('opacityReset'),
@@ -892,6 +893,11 @@
       els.ctSwitch.classList.toggle('on', ct);
       els.ctSwitch.setAttribute('aria-checked', ct ? 'true' : 'false');
     }
+    const pk = !s || s.peekOn !== false;
+    if (els.peekSwitch) {
+      els.peekSwitch.classList.toggle('on', pk);
+      els.peekSwitch.setAttribute('aria-checked', pk ? 'true' : 'false');
+    }
     const op = s && s.opacity != null ? Math.round(s.opacity * 100) : 100;
     if (els.opacity) els.opacity.value = String(op);
     if (els.opacityVal) els.opacityVal.textContent = op + '%';
@@ -1227,7 +1233,12 @@
   async function setLayer(on) {
     const r = await run({ action: 'layer', mode: on ? 'top' : 'normal' });
     if (!r) return;
-    renderLayer({ layer: r.layer, clickThrough: r.clickThrough, opacity: els.opacity ? Number(els.opacity.value) / 100 : 1 });
+    renderLayer({
+      layer: r.layer,
+      clickThrough: r.clickThrough,
+      opacity: els.opacity ? Number(els.opacity.value) / 100 : 1,
+      peekOn: els.peekSwitch ? els.peekSwitch.classList.contains('on') : true,
+    });
     hint(on ? '已置顶，她永远在最前面' : '已取消置顶，她像普通窗口一样会被盖住');
   }
 
@@ -1250,6 +1261,20 @@
   }
   if (els.ctSwitch) {
     els.ctSwitch.addEventListener('click', () => setClickThrough(!els.ctSwitch.classList.contains('on')));
+  }
+  if (els.peekSwitch) {
+    els.peekSwitch.addEventListener('click', async () => {
+      const next = !els.peekSwitch.classList.contains('on');
+      try {
+        const r = await run({ action: 'peek', on: next });
+        const on = !!(r && r.peekOn);
+        els.peekSwitch.classList.toggle('on', on);
+        els.peekSwitch.setAttribute('aria-checked', on ? 'true' : 'false');
+        hint(on ? '拖到屏幕左右边缘，她就会自己躲进去' : '已关闭边缘半隐藏');
+      } catch (e) {
+        hint('设置失败：' + e.message);
+      }
+    });
   }
 
   if (els.opacity) {
@@ -1516,6 +1541,7 @@
       s.layer || 'top',
       s.clickThrough ? '1' : '0',
       s.opacity == null ? '1' : s.opacity,
+      s.peekOn === false ? '0' : '1',
     ].join('#');
     if (sig === lastSig) return;
     lastSig = sig;

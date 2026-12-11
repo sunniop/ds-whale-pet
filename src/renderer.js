@@ -249,8 +249,11 @@
         btn.textContent = label;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          window.pet.event('bubble-choice', { index: i, text: label });
-          hideBubble();
+          const act = (c && c.act) || '';
+          window.pet.event('bubble-choice', { index: i, text: label, act });
+          // 「看全文」由主进程复制+拉 DSH，这里先给个即时反馈，别等跨进程回传
+          if (act === 'full') showBubble('全文已复制到剪贴板', 3500);
+          else hideBubble();
         });
         els.bubbleChoices.appendChild(btn);
       });

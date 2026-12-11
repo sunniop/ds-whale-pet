@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, globalShortcut, clipboard, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -317,6 +317,7 @@ function createWindow() {
     win.showInactive();
     keepAboveTaskbar();
     applyLayerAll(loadConfig());
+    schedulePeek();
   });
 
   win.on('closed', () => {
@@ -377,6 +378,13 @@ function setAutoLaunch(on) {
 }
 function moveTo(x, y, smooth) {
   if (!win) return;
+  // 用户/接口主动挪位置，作废待收起；落点若不在边缘，peekTick 会自己清掉状态
+  if (peekTimer) {
+    clearTimeout(peekTimer);
+    peekTimer = null;
+  }
+  peekSide = null;
+  peekHidden = false;
   if (moveTimer) {
     clearInterval(moveTimer);
     moveTimer = null;
@@ -542,6 +550,8 @@ let dragStart = null;
 
 function startDrag() {
   if (!win || dragTimer) return;
+  // 从窄边上拖就先推回屏幕内，否则拖出来一半还在屏幕外
+  cancelPeek(true);
   const p = screen.getCursorScreenPoint();
   const [wx, wy] = win.getPosition();
   dragStart = { mx: p.x, my: p.y, wx, wy };
@@ -589,7 +599,106 @@ function endDrag() {
     const [x, y] = win.getPosition();
     saveConfig({ x, y });
     keepAboveTaskbar();
+    schedulePeek();
   }
+}
+
+// ------------------------------------------------------------- edge peek ----
+// 贴左/贴右之后停一会儿就自动往屏幕外滑，只留一条窄边；鼠标碰到窄边再滑回来。
+// 只在「吸附到左右边缘」时启用，正常摆在中间不动，免得挡住桌面。
+const PEEK_STRIP = 34; // 收起后仍留在屏幕内的宽度
+const PEEK_DELAY = 2200;
+
+let peekSide = null; // 'left' | 'right'
+let peekHidden = false;
+let peekTimer = null;
+let peekRestore = null; // 收起前的 x
+
+function peekEnabled() {
+  const cfg = loadConfig();
+  return cfg.peekOn !== false;
+}
+
+function peekSideOf() {
+  if (!win || win.isDestroyed()) return null;
+  const b = win.getBounds();
+  const wa = workArea(b);
+  // snapToEdges 会留 8px 边距，判定容差要比它宽
+  if (Math.abs(b.x - wa.x) <= 12) return 'left';
+  if (Math.abs(wa.x + wa.width - (b.x + b.width)) <= 12) return 'right';
+  return null;
+}
+
+function cancelPeek(restore = true) {
+  if (peekTimer) {
+    clearTimeout(peekTimer);
+    peekTimer = null;
+  }
+  if (!peekHidden || !restore || !win || win.isDestroyed()) {
+    peekHidden = false;
+    peekSide = null;
+    return false;
+  }
+  const b = win.getBounds();
+  const x = peekRestore == null ? b.x : peekRestore;
+  win.setPosition(Math.round(x), b.y);
+  peekHidden = false;
+  peekSide = null;
+  return true;
+}
+
+function schedulePeek() {
+  if (peekTimer) return;
+  if (!win || win.isDestroyed()) return;
+  const side = peekSideOf();
+  if (!side || !peekEnabled() || state.clickThrough) {
+    peekSide = null;
+    return;
+  }
+  peekSide = side;
+  peekTimer = setTimeout(() => {
+    peekTimer = null;
+    if (!win || win.isDestroyed() || peekHidden) return;
+    if (!peekEnabled() || state.clickThrough || dragTimer) return;
+    if (peekSideOf() !== side) return; // 期间被挪走了
+    const b = win.getBounds();
+    const wa = workArea(b);
+    peekRestore = b.x;
+    const x = side === 'left' ? wa.x - b.width + PEEK_STRIP : wa.x + wa.width - PEEK_STRIP;
+    peekHidden = true;
+    win.setPosition(Math.round(x), b.y);
+  }, PEEK_DELAY);
+}
+
+// 80ms 轮询里调用：贴边且鼠标不在她身上时计时收起，鼠标碰到就推回来。
+function peekTick(cursor) {
+  if (!win || win.isDestroyed()) return;
+  const b = win.getBounds();
+  const inside =
+    cursor.x >= b.x && cursor.x < b.x + b.width && cursor.y >= b.y && cursor.y < b.y + b.height;
+
+  if (peekHidden) {
+    if (inside) cancelPeek(true);
+    return;
+  }
+  if (dragTimer || state.clickThrough || !peekEnabled() || !peekSideOf()) {
+    if (peekTimer) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+    if (!peekHidden) peekSide = null;
+    return;
+  }
+  peekSide = peekSideOf();
+  if (inside) {
+    // 鼠标就在她身上，别自己躲
+    if (peekTimer) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+    return;
+  }
+  schedulePeek();
 }
 
 // -------------------------------------------------------------------- ipc ----
@@ -676,7 +785,23 @@ ipcMain.on('pet:context-menu', () => {
 
 ipcMain.on('pet:event', (e, msg) => {
   const ev = logEvent(msg.type, msg.payload);
-  if (msg.type === 'bubble-choice') state.bubble = { visible: false, text: '' };
+  if (msg.type === 'bubble-choice') {
+    state.bubble = { visible: false, text: '' };
+    // 长回复的「看全文」：全文塞进剪贴板，再把 DSH 窗口拉到前台
+    if (msg.payload && msg.payload.act === 'full') {
+      const full = lastReplyText;
+      if (full) {
+        try {
+          clipboard.writeText(full);
+        } catch {}
+        const r = openDshGui();
+        const tip = r && r.ok
+          ? '全文已复制到剪贴板，DSH 也帮你打开了'
+          : '全文已复制到剪贴板（没找到 DSH 窗口）';
+        sendCmd('say', { text: tip, duration: 4000 }).catch(() => {});
+      }
+    }
+  }
   if (win) win.webContents.send('pet:event-ack', ev.id);
 });
 
@@ -1236,6 +1361,8 @@ function clearActivityExpr() {
 // 循环调用 /pet-link/reply：插件那边是「等到安静或超时」的语义，超时且没内容
 // 就说明还在干活，继续下一轮，同时靠进度条文案告诉用户没死机。
 let dshReplyToken = 0;
+// 上一句被截断的完整回复，等用户点「看全文」时取用
+let lastReplyText = '';
 
 // 干活期间每 1.5 秒问一次「现在在跑什么」，把工具名翻成表情和进度条文案。
 // 只读日志尾巴，不会让已经关掉的会话复活。
@@ -1312,10 +1439,18 @@ async function watchDshReply(sessionId, afterSeq) {
     if (text) {
       sendCmd('progress', { on: false }).catch(() => {});
       clearActivityExpr();
-      // 太长的回复不整段塞气泡，留前 220 字，剩下的让她念摘要
-      const shown = text.length > 220 ? text.slice(0, 220).replace(/\s+$/, '') + '…' : text;
+      // 直连模式 DSH 常输出长文；气泡只留前 50 字，另外给一个「看全文」入口，
+      // 点了直接把全文复制到剪贴板，再顺手把 DSH 窗口拉到前台。
+      const long = text.length > 50;
+      const shown = long ? text.slice(0, 50).replace(/\s+$/, '') + '…' : text;
+      lastReplyText = long ? text : '';
       applyEmotion(shown);
-      sendCmd('say', { text: shown, duration: Math.min(30000, 6000 + shown.length * 60) }).catch(() => {});
+      const choices = long ? [{ label: '看全文', act: 'full' }] : [];
+      sendCmd('say', {
+        text: shown,
+        duration: Math.min(30000, 6000 + shown.length * 60),
+        choices,
+      }).catch(() => {});
       return;
     }
     if (data.reason === 'input-required') {
@@ -1702,9 +1837,7 @@ ipcMain.handle('pet:ai-prompt-set', (e, raw) => {
   return { ok: true, custom: value, active: aiSystemPrompt() };
 });
 
-ipcMain.handle('pet:emotion-get', () => ({ on: loadConfig().emotionOn !== false }));
-
-ipcMain.handle('pet:emotion-set', (e, on) => {
+ipcMain.handle('pet:emotion-get', () => ({ on: loadConfig().emotionOn !== false }));ipcMain.handle('pet:emotion-set', (e, on) => {
   const enabled = !!on;
   saveConfig({ emotionOn: enabled });
   if (!enabled) {
@@ -1716,7 +1849,9 @@ ipcMain.handle('pet:emotion-set', (e, on) => {
 
 setInterval(() => {
   if (win && win.isVisible() && ready && !dragTimer) {
-    win.webContents.send('pet:cursor', screen.getCursorScreenPoint());
+    const cursor = screen.getCursorScreenPoint();
+    win.webContents.send('pet:cursor', cursor);
+    peekTick(cursor);
   }
 }, 80);
 
@@ -2186,7 +2321,18 @@ async function runCommand(cmd) {
       return applyOpacity(cmd.value);
     }
     case 'clickthrough': {
-      return applyClickThrough(cmd.on !== false);
+      const r = applyClickThrough(cmd.on !== false);
+      // 穿透时她本来就不该自己动；如果已经躲出去了，先推回来再穿透
+      if (state.clickThrough) cancelPeek(true);
+      else schedulePeek();
+      return r;
+    }
+    case 'peek': {
+      const on = cmd.on !== false;
+      saveConfig({ peekOn: on });
+      if (!on) cancelPeek(true);
+      else schedulePeek();
+      return { peekOn: on };
     }
     case 'window-mode': {
       // 一次性设置窗口层次 + 透明度 + 穿透
@@ -2296,6 +2442,8 @@ function getStatus() {  const b = win ? win.getBounds() : null;
     layer: state.layer,
     opacity: state.opacity,
     clickThrough: state.clickThrough,
+    peekOn: peekEnabled(),
+    peek: { side: peekSide, hidden: peekHidden, pending: !!peekTimer },
     schedule: schedule ? schedule.status() : null,
     hotkeys: (() => {
       const hs = hotkeyStatus();
