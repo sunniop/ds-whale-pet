@@ -208,7 +208,7 @@
         } catch {}
       }
     }
-    requestAnimationFrame(fitHeight);
+
     if (mode === 'dsh') refreshWorkspaces();
   }
 
@@ -217,25 +217,13 @@
   });
 
   // ------------------------------------------------------------ 分页切换 --
-  function fitHeight() {
-    if (!window.panel.fit) return;
-    const pane = document.querySelector('.pane.active');
-    if (!pane) return;
-    // 标题栏 + 页签 的固定高度 + 内容实际高度 + body 上下内边距 + 底部提示行
-    const head = document.querySelector('.tabs');
-    const headH = head ? head.getBoundingClientRect().bottom : 96;
-    const hintEl = document.querySelector('.hint');
-    const hintH = hintEl ? hintEl.offsetHeight : 26;
-    const bodyPad = 12 + 14;
-    const h = Math.ceil(headH + pane.offsetHeight + bodyPad + hintH + 2);
-    window.panel.fit(h);
-  }
+
 
   function setTab(name) {
-    const target = ['chat', 'expr', 'motion', 'settings'].includes(name) ? name : 'chat';
+    const target = ['chat', 'expr', 'motion', 'settings', 'company', 'voice'].includes(name) ? name : 'chat';
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === target));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === target));
-    requestAnimationFrame(fitHeight);
+    document.querySelector('.body').scrollTop = 0;
   }
 
   els.tabs.addEventListener('click', (e) => {
@@ -802,7 +790,7 @@
       return;
     }
     const r = await run({ action: 'say', text: t, duration: 8000 });
-    if (r) hint('已发送：' + t);
+    if (r) { hint('已发送：' + t); window.dispatchEvent(new CustomEvent('whale:said',{detail:t})); }
   }
 
   // 三个模式各绑自己的输入框和发送键
@@ -1506,7 +1494,7 @@
 
   renderMotions();
   renderExpressions();
-  refresh().then(() => fitHeight());
+  refresh();
   refreshHotkeys();
   api.version().then((v) => {
     VERSION = v || '';
@@ -1515,7 +1503,7 @@
   refreshAi().then(() => {
     if (initialMode) setMode(initialMode, false);
     setTimeout(() => {
-      if (document.activeElement !== els.apiKey) focusInput();
+      if (document.activeElement === document.body) focusInput();
     }, 300);
   });
   refreshPlugin();

@@ -42,6 +42,9 @@ const API_TOKEN = crypto.randomBytes(16).toString('hex');
 const DEBUG_LOG = process.env.PET_DEBUG === '1';
 let win = null;
 let panel = null;
+const speak = require('./speech').install({
+  ipcMain, safeStorage:require('electron').safeStorage, dir:DATA_DIR, pet:()=>win, panel:()=>panel
+});
 let compose = null;
 let tray = null;
 let server = null;
@@ -422,8 +425,8 @@ function createPanel(mode) {
     return;
   }
   const wa = workArea(win && !win.isDestroyed() ? win.getBounds() : null);
-  const w = 420;
-  const h = Math.min(780, wa.height - 80);
+  const w = Math.min(636, wa.width - 24);
+  const h = Math.min(694, wa.height - 48);
   const b = win ? win.getBounds() : null;
   let x = b ? b.x - w - 18 : wa.x + wa.width - w - 60;
   let y = b ? b.y : wa.y + 80;
@@ -765,7 +768,7 @@ ipcMain.on('pet:context-menu', () => {
     { label: '说点什么…', click: () => createCompose() },
     { label: '控制面板', click: () => createPanel() },
     { type: 'separator' },
-    { label: '摇一摇', click: () => sendCmd('poke', {}).catch(() => {}) },
+    { label: '摇一摇', click: () => runCommand({ action: 'poke' }).catch(() => {}) },
     { label: '换个表情', click: () => sendCmd('random-expression', {}).catch(() => {}) },
     {
       label: '大小',
@@ -785,6 +788,7 @@ ipcMain.on('pet:context-menu', () => {
 
 ipcMain.on('pet:event', (e, msg) => {
   const ev = logEvent(msg.type, msg.payload);
+  if (msg.type === 'tap' && e.sender === win?.webContents) bond.earn('poke');
   if (msg.type === 'bubble-choice') {
     state.bubble = { visible: false, text: '' };
     // 长回复的「看全文」：全文塞进剪贴板，再把 DSH 窗口拉到前台
@@ -895,24 +899,6 @@ ipcMain.on('compose:fit', (e, height) => {
   if (y + next > wa.y + wa.height - 8) y = Math.max(wa.y + 8, wa.y + wa.height - 8 - next);
   compose.setBounds({ x: b.x, y, width: b.width, height: next });
 });
-// 面板是普通窗口，高度交给用户拖动，不再自动改尺寸
-ipcMain.on('panel:fit', (e, height) => {
-  if (!panel || panel.isDestroyed()) return;
-  if (e.sender !== panel.webContents) return;
-  const h = Math.round(Number(height));
-  if (!Number.isFinite(h) || h < 260) return;
-  const b = panel.getBounds();
-  const cs = panel.getContentSize();
-  const frameH = Math.max(0, b.height - cs[1]); // 标题栏等装饰高度
-  const wa = screen.getDisplayMatching(b).workArea;
-  const nextContent = Math.max(260, Math.min(h, wa.height - 16 - frameH));
-  const next = nextContent + frameH;
-  if (Math.abs(next - b.height) < 4) return;
-  let y = b.y;
-  // 变高后若底部溢出，向上贴边
-  if (y + next > wa.y + wa.height - 8) y = Math.max(wa.y + 8, wa.y + wa.height - 8 - next);
-  panel.setBounds({ x: b.x, y, width: b.width, height: next });
-});
 ipcMain.handle('pet:run-command', async (e, cmd) => {
   try {
     return { ok: true, result: await runCommand(cmd) };
@@ -963,6 +949,30 @@ ipcMain.handle('pet:dsh-state', async () => {
 // 用户自己填的 DeepSeek 官网 API Key：只存在 data/secret.json（本机、不进程序包），
 // 任何地方都不回传完整 Key，也不写日志。
 let aiHistory = [];
+let memoryRevision = 0;
+const bond = require('./bond').createBond(loadConfig, saveConfig);
+ipcMain.handle('pet:bond', (e, op, text, enabled) => {
+  if (e.sender !== panel?.webContents) throw Error('panel only');
+  let reply;
+  if (op === 'save') {
+    bond.remember(text, enabled);
+    memoryRevision++;
+    aiHistory = [];
+  }
+  if (op === 'pat') {
+    const before = bond.state().score;
+    bond.earn('pat');
+    const a = bond.state();
+    const delta = a.score - before;
+    const greeting = ['你好呀，轻一点哦。', '又见面啦，主人～', '嘿嘿，再摸一下嘛。', '好开心，你来啦！', '最喜欢和你待在一起啦♡'][a.level - 1];
+    reply = greeting + (delta ? '　好感 +' + delta : '　这次不重复计分');
+    applyEmotion(a.level === 5 ? '爱你' : '害羞', { interactive: true });
+    if (a.level === 5 && loadConfig().emotionOn !== false) sendCmd('motion', { name: 'paopao' }).catch(() => {});
+  }
+  const mood = loadConfig().emotionOn === false ? '已关闭' :
+    EMOTION_RULES.find(r => r.id === emotionLast)?.expr || '平静';
+  return { a: bond.state(), mood, reply, memory: op === 'read' ? undefined : bond.memory() };
+});
 
 function loadSecret() {
   try {
@@ -1046,6 +1056,10 @@ function applyEmotion(text, opts) {
   const now = Date.now();
   // 同一个情绪短时间重复触发会闪，1.5s 内同一条只算一次
   if (rule.id === emotionLast && now - emotionAt < 1500) return rule.id;
+  if (emotionLast && emotionLast !== rule.id) {
+    sendCmd('expression', { on: false, tag: 'emotion' }).catch(() => {});
+  }
+  if (!opts?.interactive && !opts?.preview && ['love', 'happy'].includes(rule.id)) bond.earn('joy');
   emotionLast = rule.id;
   emotionAt = now;
   sendCmd('expression', { names: [rule.expr], on: true, tag: 'emotion' }).catch(() => {});
@@ -1444,6 +1458,7 @@ async function watchDshReply(sessionId, afterSeq) {
       const long = text.length > 50;
       const shown = long ? text.slice(0, 50).replace(/\s+$/, '') + '…' : text;
       lastReplyText = long ? text : '';
+      speak(text, 'ai');
       applyEmotion(shown);
       const choices = long ? [{ label: '看全文', act: 'full' }] : [];
       sendCmd('say', {
@@ -1466,6 +1481,12 @@ async function watchDshReply(sessionId, afterSeq) {
 
 // 往已有会话补一句；没有会话就先按配置的工作区开一个。
 async function dshSay(text, opts) {
+  const result = await sendDshMessage(text, opts);
+  if (result?.ok) bond.earn('dsh');
+  return result;
+}
+
+async function sendDshMessage(text, opts) {
   const value = String(text || '').trim();
   if (!value) return { ok: false, error: 'empty text' };
   const handoff = readHandoff();
@@ -1773,7 +1794,8 @@ async function aiChat(text) {
   const value = String(text || '').trim();
   if (!value) return { ok: false, error: 'empty text' };
 
-  const messages = [{ role: 'system', content: aiSystemPrompt() }, ...aiHistory.slice(-10), { role: 'user', content: value }];
+  const revision = memoryRevision;
+  const messages = [{ role: 'system', content: aiSystemPrompt() + bond.prompt() }, ...aiHistory.slice(-10), { role: 'user', content: value }];
   const r = await postJson(
     (sec.baseUrl || 'https://api.deepseek.com') + '/chat/completions',
     { model: sec.model || 'deepseek-chat', messages, temperature: 1.1, max_tokens: 300, stream: false },
@@ -1785,7 +1807,8 @@ async function aiChat(text) {
       ? String(r.data.choices[0].message.content || '').trim()
       : '';
   if (!reply) return { ok: false, error: '模型没有返回内容' };
-  aiHistory.push({ role: 'user', content: value }, { role: 'assistant', content: reply });
+  bond.earn('ai');
+  if (revision === memoryRevision) aiHistory.push({ role: 'user', content: value }, { role: 'assistant', content: reply });
   if (aiHistory.length > 20) aiHistory = aiHistory.slice(-20);
   const emotion = applyEmotion(reply);
   return { ok: true, reply, model: sec.model || 'deepseek-chat', emotion };
@@ -1819,6 +1842,7 @@ ipcMain.handle('pet:ai-clear-key', () => {
 
 ipcMain.handle('pet:ai-say', async (e, text) => {
   const r = await aiChat(text);
+  if (r.ok) speak(r.reply, 'ai');
   if (r.ok) sendCmd('say', { text: r.reply, duration: 15000 }).catch(() => {});
   return r;
 });
@@ -2135,6 +2159,8 @@ async function runCommand(cmd) {
         duration: cmd.duration ?? 6000,
         choices: cmd.choices || [],
       });
+      if (text.trim()) bond.earn('say');
+      speak(text, 'bubble');
       return { ...r, said: text };
     }
     case 'dsh-say': {
@@ -2224,8 +2250,10 @@ async function runCommand(cmd) {
       const r = await sendCmd('motion', { name: cmd.name || cmd.id, index: cmd.index });
       return r;
     }
+    case 'affection': return bond.state();
     case 'poke': {
       const r = await sendCmd('poke', {});
+      bond.earn('poke');
       return r;
     }
     case 'click': {
@@ -2350,7 +2378,7 @@ async function runCommand(cmd) {
     }
     case 'emotion': {
       if (cmd.text != null) {
-        const id = applyEmotion(String(cmd.text), { hold: cmd.hold });
+        const id = applyEmotion(String(cmd.text), { hold: cmd.hold, preview: true });
         return { emotion: id, on: loadConfig().emotionOn !== false };
       }
       return { on: loadConfig().emotionOn !== false, rules: EMOTION_RULES.map((r) => r.id) };
@@ -2359,6 +2387,7 @@ async function runCommand(cmd) {
     case 'chat': {
       const r = await aiChat(String(cmd.text || ''));
       if (!r.ok) throw new Error(r.error);
+      speak(r.reply, 'ai');
       await sendCmd('say', { text: r.reply, duration: 15000 }).catch(() => {});
       return { reply: r.reply, model: r.model };
     }
@@ -2665,3 +2694,34 @@ if (!gotLock) {
     } catch {}
   });
 }
+const plans = {
+  focus: [25, '专注', '专注完成！伸个懒腰，看看远处吧。'],
+  rest: [5, '休息', '休息结束啦，准备好再出发了吗？'],
+  water: [45, '喝水', '到喝水时间啦，陪我一起补点水吧。']
+};
+let timer = {}, tick;
+function updateTimer(op) {
+  const now = Date.now();
+  if (timer.end && timer.end <= now) {
+    const message = plans[timer.kind][2];
+    timer = {message};
+    clearInterval(tick);
+    sendCmd('say', {text: message, duration: 12000}).catch(console.warn);
+  }
+  if (!timer.kind && Object.hasOwn(plans, op)) {
+    const [minutes, label] = plans[op];
+    const total = minutes * 60000;
+    timer = {kind: op, label, total, end: now + total};
+    tick = setInterval(() => updateTimer(), 500);
+  } else if (op === 'pause' && timer.end) {
+    timer.left = timer.end - now;
+    timer.end = 0;
+  } else if (op === 'resume' && timer.kind && !timer.end) {
+    timer.end = now + timer.left;
+  } else if (op === 'cancel') {
+    clearInterval(tick);
+    timer = {};
+  }
+  return {...timer};
+}
+ipcMain.handle('whale:timer', (_, op) => updateTimer(op));

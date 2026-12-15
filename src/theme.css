@@ -1,0 +1,72 @@
+/* 主题色板 —— 桌宠（index）、控制面板（panel）、输入条（compose）三窗共用。
+   默认 = 海盐蓝；<body class="pink"> = 樱花粉。
+   只放颜色/圆角/缓动，不放任何布局规则。
+   取值来源：改版前 studio.css 的 body / body.pink + panel.css 的 :root，逐一照搬。 */
+
+html {
+  /* ---- 海盐蓝 ---- */
+  --accent: #3268ac;
+  --accent-rgb: 50, 104, 172;
+  --accent-hi: #4d84c9;
+  --accent-deep-rgb: 37, 80, 137;
+  --accent-soft-rgb: 110, 155, 210;
+  --accent-lite-rgb: 150, 185, 225;
+  --accent-pale-rgb: 214, 229, 246;
+  --accent-wash: #eef4fc;
+  --accent-tint: #f2f7fd;
+  --accent-2: #7ba6de;
+  --accent-2-rgb: 150, 180, 230;
+
+  --pink: #3268ac;
+  --pink-deep: #255089;
+  --pink-soft: #c2d9f2;
+  --pink-tint: rgba(var(--accent-rgb), 0.1);
+
+  --surface: #f2f6fc;
+  --wash: #e4efff;
+  --ink: #1c3354;
+  --ink-2: #354d6c;
+  --ink-3: #516682;
+  --ink-4: #596e87;
+  --line: #dce5f1;
+  --card-bg: rgba(255, 255, 255, 0.82);
+  --shadow-rgb: 35, 72, 120;
+  --blue: #7d8fd4;
+  --blue-tint: rgba(125, 143, 212, 0.12);
+  --radius: 15px;
+  --ease: cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+html[data-theme="pink"] {
+  /* ---- 樱花粉 ---- */
+  --accent: #ab426d;
+  --accent-rgb: 171, 66, 109;
+  --accent-hi: #c9688f;
+  --accent-deep-rgb: 137, 53, 87;
+  --accent-soft-rgb: 200, 130, 160;
+  --accent-lite-rgb: 214, 160, 185;
+  --accent-pale-rgb: 240, 215, 227;
+  --accent-wash: #fdf0f6;
+  --accent-tint: #fcf5f8;
+  --accent-2: #cf87ab;
+  --accent-2-rgb: 190, 150, 205;
+
+  --pink: #ff7fae;
+  --pink-deep: #e85b93;
+  --pink-soft: #ffd7e5;
+  --pink-tint: rgba(var(--accent-rgb), 0.1);
+
+  --surface: #fcf5f8;
+  --wash: #fbe4ef;
+  --ink: #49253b;
+  --ink-2: #664259;
+  --ink-3: #79576c;
+  --ink-4: #79576c;
+  --line: #f0dce5;
+  --card-bg: rgba(255, 255, 255, 0.82);
+  --shadow-rgb: 150, 110, 140;
+  --blue: #7d8fd4;
+  --blue-tint: rgba(125, 143, 212, 0.12);
+  --radius: 15px;
+  --ease: cubic-bezier(0.3, 0.8, 0.4, 1);
+}

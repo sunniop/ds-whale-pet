@@ -1,6 +1,6 @@
 {
   "name": "ds-whale-pet",
-  "version": "1.4.8",
+  "version": "1.5.0-preview.2",
   "private": true,
   "description": "DS Whale Pet - Live2D desktop pet",
   "main": "src/main.js",
@@ -10,11 +10,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/<your-account>/ds-whale-pet.git"
+    "url": "https://github.com/sunniop/ds-whale-pet.git"
   },
-  "homepage": "https://github.com/<your-account>/ds-whale-pet#readme",
+  "homepage": "https://github.com/sunniop/ds-whale-pet#readme",
   "bugs": {
-    "url": "https://github.com/<your-account>/ds-whale-pet/issues"
+    "url": "https://github.com/sunniop/ds-whale-pet/issues"
   },
   "keywords": [
     "live2d",

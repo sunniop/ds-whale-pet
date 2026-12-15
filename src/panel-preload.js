@@ -3,10 +3,14 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('panel', {
+  speech: (op,data)=>ipcRenderer.invoke('speech:control',op,data),
+  speechStatus: cb=>ipcRenderer.on('speech:status',(_,msg)=>cb(msg)),
+  bond: (op, text, enabled) => ipcRenderer.invoke('pet:bond', op, text, enabled),
+  timer: op => ipcRenderer.invoke("whale:timer", op),
   cmd: (cmd) => ipcRenderer.invoke('pet:run-command', cmd),
   status: () => ipcRenderer.invoke('pet:get-status'),
   closePanel: () => ipcRenderer.send('pet:close-panel'),
-  fit: (height) => ipcRenderer.send('panel:fit', height),
+
   dshSay: (text) => ipcRenderer.invoke('pet:dsh-say', text),
   dshState: () => ipcRenderer.invoke('pet:dsh-state'),
   dshSelect: (sessionId, workspaceId) => ipcRenderer.invoke('pet:dsh-select', sessionId, workspaceId),
