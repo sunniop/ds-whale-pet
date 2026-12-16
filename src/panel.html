@@ -51,14 +51,16 @@
   <div class="card-title"><span class="bar"></span>我们的好感度 <strong id="bondLevel"></strong></div>
   <progress id="bondMeter" max="100" value="0" aria-label="好感度"></progress>
   <div id="bondStats"></div>
-  <div class="row"><button class="btn primary" id="bondPat">摸摸头</button><span id="bondMood"></span></div>
+  <div class="row"><button class="btn primary" id="bondPat">摸摸头</button><button class="btn" id="bondGift">送小鱼</button></div>
+  <div><span id="bondMood"></span></div>
+  <label><input type="checkbox" id="bondTips"> 在互动气泡里显示好感加分</label>
   <div id="bondReply" role="status"></div>
-  <details><summary>互动记录</summary><div id="bondLog"></div></details>
+  <details><summary>互动记录与规则</summary><p>摸头、送小鱼各加 5，轻戳加 2，对话和开心回应各加 1。每种互动间隔 30 秒计分，每天最多加 20。连续两天互动另加 3，超过 7 天未互动后每天减 1。每 20 分升一级。</p><div id="bondLog"></div></details>
   <details><summary>长期记忆 · <span id="memoState"></span></summary>
     <label for="memoText">她应该记住什么？</label>
     <textarea id="memoText" maxlength="500" rows="4" placeholder="比如：叫我小鱼。我喜欢简短回答，正在学习画画。"></textarea>
     <label><input type="checkbox" id="memoOn"> 允许随 API 直连对话发送这段记忆</label>
-    <p>本机明文保存，最多 500 字。不会同步给 DSH。修改或清除会重置直连的短期对话。</p>
+    <p>本机明文保存，最多 500 字。包括本地 API 发起的直连请求。不会同步给 DSH。修改或清除会重置直连的短期对话。</p>
     <div class="row"><button id="memoSave" class="btn primary">保存记忆</button><button id="memoClear" class="btn">清除</button></div>
     <div id="memoHint" role="status"></div>
   </details>
@@ -349,10 +351,10 @@
             </div>
             <div class="opt-row">
               <div class="opt-text">
-                <div class="opt-name">随机小动作</div>
-                <div class="opt-desc">每 6 分钟随机换个表情亮一下</div>
+                <div class="opt-name">随机动作与问候</div>
+                <div class="opt-desc">每 6 分钟随机换表情。达到亲近后，白天久未互动时也会打招呼。</div>
               </div>
-              <button id="idleSwitch" class="switch on" role="switch" aria-checked="true" title="随机小动作"><i class="knob"></i></button>
+              <button id="idleSwitch" class="switch on" role="switch" aria-checked="true" title="随机动作与问候"><i class="knob"></i></button>
             </div>
             <div class="hint-inline" id="schHint">她会在早上犯困、午后打盹、深夜催你睡觉</div>
           </div>

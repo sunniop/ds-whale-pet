@@ -1,8 +1,12 @@
-# DS 鲸鱼娘桌宠 · 1.5.0 预览版
+# DS 鲸鱼娘桌宠 · v1.5.0
+
+[下载 Windows 64 位完整包](https://github.com/sunniop/ds-whale-pet/releases/download/v1.5.0/DS-whale-pet-v1.5.0.zip) · [更新日志](CHANGELOG.md)
+
+v1.4.18 可在设置中检查更新。1.5 预览版请手动下载完整包，退出旧版后解压到新文件夹。
 
 ## 陪伴系统
 
-在「陪伴」中摸摸头、查看好感度或保存偏好。记忆默认仅在本机使用。详见[陪伴模块说明](docs/companionship.md)。
+在「陪伴」中摸摸头、送小鱼、查看好感度或保存偏好。记忆默认仅在本机使用。详见[陪伴模块说明](docs/companionship.md)。
 
 ## 第一次使用
 

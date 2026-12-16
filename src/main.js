@@ -87,8 +87,11 @@ function loadConfig() {
 function saveConfig(patch) {
   const cfg = { ...loadConfig(), ...patch };
   try {
-    fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2));
+    const temp = CONFIG_PATH + '.' + process.pid + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(cfg, null, 2));
+    fs.renameSync(temp, CONFIG_PATH);
   } catch (e) {
+    if (patch.whaleMemory || patch.affection) throw e;
     console.error('save config failed', e);
   }
   return cfg;
@@ -718,6 +721,10 @@ function sendCmd(action, payload = {}, timeout = 10000) {
   });
 }
 
+ipcMain.on('pet:bubble-state', (e, visible, text) => {
+  if (e.sender === win?.webContents) state.bubble = { visible: !!visible, text: visible ? String(text) : '' };
+});
+
 ipcMain.on('pet:ready', (e, info) => {
   ready = true;
   if (info) {
@@ -950,7 +957,13 @@ ipcMain.handle('pet:dsh-state', async () => {
 // 任何地方都不回传完整 Key，也不写日志。
 let aiHistory = [];
 let memoryRevision = 0;
-const bond = require('./bond').createBond(loadConfig, saveConfig);
+const bond = require('./bond').createBond(loadConfig, patch => {
+  try { saveConfig(patch); }
+  catch (error) {
+    if (patch.whaleMemory) throw error;
+    console.error('好感度暂时无法保存', error.message);
+  }
+});
 ipcMain.handle('pet:bond', (e, op, text, enabled) => {
   if (e.sender !== panel?.webContents) throw Error('panel only');
   let reply;
@@ -959,19 +972,25 @@ ipcMain.handle('pet:bond', (e, op, text, enabled) => {
     memoryRevision++;
     aiHistory = [];
   }
-  if (op === 'pat') {
+  if (op === 'tips') saveConfig({ bondTips: !!enabled });
+  if (op === 'pat' || op === 'gift') {
     const before = bond.state().score;
-    bond.earn('pat');
+    bond.earn(op);
+    schedule?.touch();
     const a = bond.state();
     const delta = a.score - before;
-    const greeting = ['你好呀，轻一点哦。', '又见面啦，主人～', '嘿嘿，再摸一下嘛。', '好开心，你来啦！', '最喜欢和你待在一起啦♡'][a.level - 1];
+    const greeting = op === 'gift' ? ['谢谢你的小鱼！', '是我喜欢的小鱼！', '好耶，分你一半～', '你还记得我爱吃这个呀！', '收到啦，给你一颗小心心♡'][a.level - 1] : ['你好呀，轻一点哦。', '又见面啦，主人～', '嘿嘿，再摸一下嘛。', '好开心，你来啦！', '最喜欢和你待在一起啦♡'][a.level - 1];
     reply = greeting + (delta ? '　好感 +' + delta : '　这次不重复计分');
-    applyEmotion(a.level === 5 ? '爱你' : '害羞', { interactive: true });
+    if (!petBusy()) {
+      const suffix = delta && loadConfig().bondTips !== false ? '  好感 +' + delta : '';
+      sendCmd('say', { text: greeting + suffix, duration: 3200 }).catch(() => {});
+    }
+    applyEmotion(a.level === 5 ? '爱你' : op === 'gift' ? '开心' : '害羞', { interactive: true });
     if (a.level === 5 && loadConfig().emotionOn !== false) sendCmd('motion', { name: 'paopao' }).catch(() => {});
   }
   const mood = loadConfig().emotionOn === false ? '已关闭' :
     EMOTION_RULES.find(r => r.id === emotionLast)?.expr || '平静';
-  return { a: bond.state(), mood, reply, memory: op === 'read' ? undefined : bond.memory() };
+  return { a: bond.state(), mood, reply, tips: loadConfig().bondTips !== false, memory: op === 'read' ? undefined : bond.memory() };
 });
 
 function loadSecret() {
@@ -1865,6 +1884,7 @@ ipcMain.handle('pet:emotion-get', () => ({ on: loadConfig().emotionOn !== false 
   const enabled = !!on;
   saveConfig({ emotionOn: enabled });
   if (!enabled) {
+    emotionLast = '';
     if (emotionTimer) clearTimeout(emotionTimer);
     sendCmd('expression', { names: [], on: false, tag: 'emotion', clear: false }).catch(() => {});
   }
@@ -1896,7 +1916,8 @@ function initSchedule() {
     sendCmd,
     loadCfg: loadConfig,
     saveCfg: saveConfig,
-    isBusy: petBusy,
+    isBusy: () => petBusy() || !win?.isVisible() || peekHidden || timer.kind === 'focus',
+    level: () => bond.state().level,
   });
   schedule.start();
 }
@@ -2706,7 +2727,13 @@ function updateTimer(op) {
     const message = plans[timer.kind][2];
     timer = {message};
     clearInterval(tick);
-    sendCmd('say', {text: message, duration: 12000}).catch(console.warn);
+    const until = now + 60000;
+    function remind() {
+      if (timer.message !== message || Date.now() > until) return;
+      if (petBusy()) return setTimeout(remind, 1000);
+      sendCmd('say', { text: message, duration: 12000 }).catch(() => {});
+    }
+    remind();
   }
   if (!timer.kind && Object.hasOwn(plans, op)) {
     const [minutes, label] = plans[op];

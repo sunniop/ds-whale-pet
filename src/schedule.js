@@ -37,6 +37,7 @@ function createSchedule(ctx) {
   let lastSitAt = 0;
   let lastTwitchAt = Date.now();
   let twitchOff = null;
+  let lastHello = Date.now();
 
   function cfg() {
     const c = loadCfg() || {};
@@ -61,9 +62,9 @@ function createSchedule(ctx) {
 
   async function expr(name, hold = 6000) {
     if (!name) return;
-    await sendCmd('expression', { names: [name], on: true }).catch(() => {});
+    await sendCmd('expression', { names: [name], tag: 'schedule', on: true }).catch(() => {});
     setTimeout(() => {
-      sendCmd('expression', { names: [name], on: false }).catch(() => {});
+      sendCmd('expression', { names: [name], tag: 'schedule', on: false }).catch(() => {});
     }, hold);
   }
 
@@ -120,14 +121,24 @@ function createSchedule(ctx) {
       }
     }
 
+    const level = ctx.level?.() || 1;
+    const interval = level >= 4 ? 45 : 90;
+    if (c.idle && level >= 3 && h >= 8 && h < 22 && !isBusy() &&
+        Date.now() - Math.max(lastHello, lastUserAt) >= interval * 60000) {
+      lastHello = Date.now();
+      const lines = ['我在旁边陪着你呢。', '刚刚游了一圈，又回来啦。', '今天有没有遇到开心的事？'];
+      await say(lines[Math.floor(Math.random() * lines.length)]);
+      return;
+    }
+
     // 随机小动作
     if (c.idle && (Date.now() - lastTwitchAt) / 60000 >= c.idleEvery && !isBusy()) {
       lastTwitchAt = Date.now();
       const name = TWITCH[Math.floor(Math.random() * TWITCH.length)];
-      await sendCmd('expression', { names: [name], on: true }).catch(() => {});
+      await sendCmd('expression', { names: [name], tag: 'twitch', on: true }).catch(() => {});
       clearTimeout(twitchOff);
       twitchOff = setTimeout(() => {
-        sendCmd('expression', { names: [name], on: false }).catch(() => {});
+        sendCmd('expression', { names: [name], tag: 'twitch', on: false }).catch(() => {});
       }, 6000);
     }
   }

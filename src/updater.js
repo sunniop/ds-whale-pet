@@ -34,15 +34,20 @@ const PHASE = {
 };
 
 function cmpVersion(a, b) {
-  const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+  const parse = v => String(v || '0').split('+')[0].split(/-(.*)/);
+  const [av, preA] = parse(a);
+  const [bv, preB] = parse(b);
+  const pa = av.split('.').map(Number);
+  const pb = bv.split('.').map(Number);
   const n = Math.max(pa.length, pb.length);
   for (let i = 0; i < n; i++) {
     const x = pa[i] || 0;
     const y = pb[i] || 0;
     if (x !== y) return x > y ? 1 : -1;
   }
-  return 0;
+  if (preA === preB) return 0;
+  if (!preA || !preB) return preA ? -1 : 1;
+  return preA.localeCompare(preB, 'en', { numeric: true });
 }
 
 // Node 的网络错误对用户没有意义（AggregateError / ECONNRESET / ENOTFOUND），

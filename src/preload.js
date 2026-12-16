@@ -3,6 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('pet', {
+  bubbleState: (visible, text) => ipcRenderer.send('pet:bubble-state', visible, text),
   onCmd: (cb) => ipcRenderer.on('pet:cmd', (e, msg) => cb(msg)),
   result: (id, ok, result, error) => ipcRenderer.send('pet:cmd-result', { id, ok, result, error }),
   setOver: (over) => ipcRenderer.send('pet:ignore-mouse', over),

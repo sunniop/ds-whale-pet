@@ -2,13 +2,14 @@
   const el = id => document.getElementById(id);
   let previous = '';
   async function refresh(op = 'read') {
-    const r = await window.panel.bond(op, op === 'save' ? el('memoText').value : '', el('memoOn').checked);
+    const r = await window.panel.bond(op, op === 'save' ? el('memoText').value : '', op === 'tips' ? el('bondTips').checked : el('memoOn').checked);
     const { a, mood, memory } = r;
     el('bondLevel').textContent = 'Lv.' + a.level + ' · ' + a.stage;
     el('bondMeter').value = a.score;
     el('bondStats').textContent = a.score + ' / 100　·　今日 +' + a.today + '/20　·　互动 ' + a.days + ' 天';
     el('bondMood').textContent = '最近表情 · ' + mood;
-    if (op === 'pat') el('bondReply').textContent = r.reply;
+    if (op === 'init') el('bondTips').checked = r.tips;
+    if (op === 'pat' || op === 'gift') el('bondReply').textContent = r.reply;
     if (op === 'init' || op === 'save') {
       el('memoText').value = memory.text;
       el('memoOn').checked = memory.enabled;
@@ -20,6 +21,8 @@
     el('bondLog').textContent = a.log.map(e => new Date(e.at).toLocaleString('zh-CN') + '　' + e.reason + '　' + (e.delta > 0 ? '+' : '') + e.delta).join('\n') || '还没有记录，试试摸摸头。';
   }
   const run = op => refresh(op).catch(() => { el('bondReply').textContent = '无法更新，请重新打开面板。'; });
+  el('bondGift').onclick = () => run('gift');
+  el('bondTips').onchange = () => run('tips');
   el('bondPat').onclick = () => run('pat');
   el('memoSave').onclick = () => run('save');
   el('memoClear').onclick = () => {

@@ -17,4 +17,13 @@ b.remember('',true);assert.equal(boot().prompt(),'');
 for(let i=0;i<100;i++){now+=86400000;b.earn('poke');}
 assert.equal(b.state().score,100);assert.equal(b.state().level,5);
 assert(b.state().log.length<=50);
+const {cmpVersion} = require('./updater');
+assert(cmpVersion('1.5.0','1.4.18')>0);
+assert(cmpVersion('1.5.0','1.5.0-preview.2')>0);
+assert(cmpVersion('1.5.0-preview.10','1.5.0-preview.2')>0);
+assert.equal(cmpVersion('1.5.0','1.5.0+build'),0);
+const gift = createBond(()=>({}),()=>{},()=>now);
+gift.earn('gift'); gift.earn('gift'); gift.earn('pat');
+assert.equal(gift.state().score,10);
+assert(!JSON.stringify(gift.state()).includes('whaleMemory'));
 console.log('PASS');

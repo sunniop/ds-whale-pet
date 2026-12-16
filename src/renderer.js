@@ -183,6 +183,7 @@
     clearTimeout(S.bubble.timer);
     S.bubble.timer = null;
     S.bubble.visible = true;
+    window.pet.bubbleState(true, text);
     S.bubble.text = '';
     els.bubble.classList.remove('hidden', 'hidden-bubble');
     els.bubble.classList.add('show');
@@ -204,6 +205,7 @@
     S.bubble.timer = null;
     S.bubble.typeTimer = null;
     S.bubble.visible = false;
+    window.pet.bubbleState(false, '');
     S.bubble.text = '';
     stopProgress();
     els.bubble.classList.remove('show');
@@ -897,7 +899,7 @@
 
       setTimeout(() => {
         const quiet = new URLSearchParams(location.search).get('silent') === '1';
-        if (quiet) return;
+        if (quiet || S.bubble.visible || S.progress.on) return;
         showBubble('鲸鱼娘来啦～今天也请多指教！', 5000);
         window.pet.event('greeting', {});
       }, 900);
